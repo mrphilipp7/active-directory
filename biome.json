@@ -17,7 +17,17 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "recommended"
+      "preset": "recommended",
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "ldapts": "Only package/active-directory/connection.ts may import ldapts. Use the Connection interface from connection.ts instead."
+            }
+          }
+        }
+      }
     }
   },
   "javascript": {
@@ -34,5 +44,20 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "package/active-directory/connection.ts",
+        "tests/connection.test.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }
