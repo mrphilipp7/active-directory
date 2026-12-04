@@ -1,14 +1,12 @@
 import { Client } from 'ldapts';
-
-import type {
-  ActiveDirectoryConstructor,
-  AuthenticateUserProps,
-} from '../types/ad';
-
 import {
   ActiveDirectoryContructorSchema,
   AuthenticateUserSchema,
 } from './schemas';
+import type {
+  ActiveDirectoryConstructor,
+  AuthenticateUserProps,
+} from './types';
 
 export class ActiveDirectory {
   private _url: string; // The url of the ldap server
@@ -79,7 +77,7 @@ export class ActiveDirectory {
         const searchEntries = await this._searchEntries(
           client,
           searchFilter,
-          user.searchBase
+          user.searchBase,
         );
 
         if (searchEntries.length === 0) throw new Error('User not found');

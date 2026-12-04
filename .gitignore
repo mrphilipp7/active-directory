@@ -34,5 +34,8 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 
 # Docker volumes (optional if you're persisting data)
-docker/ldap-data/
-docker/ldap-config/
+tests/ldap/ldap-data/
+tests/ldap/ldap-config/
+
+# personal Claude Code permission overrides, not shared with other contributors
+.claude/settings.local.json
