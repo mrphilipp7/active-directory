@@ -33,9 +33,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# Docker volumes (optional if you're persisting data)
-tests/ldap/ldap-data/
-tests/ldap/ldap-config/
-
 # personal Claude Code permission overrides, not shared with other contributors
 .claude/settings.local.json
