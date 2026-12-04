@@ -3,6 +3,7 @@ import { type OpenConnection, openConnection } from './connection.js';
 import { createContext } from './context.js';
 import { ActiveDirectoryError } from './errors.js';
 import type { ActiveDirectory, ActiveDirectoryConfig } from './types.js';
+import { findUser, findUsers, userExists } from './users.js';
 
 /**
  * Creates an Active Directory client. Nothing connects until a method is
@@ -40,6 +41,15 @@ export function createActiveDirectoryWith(
   return {
     authenticate(username, password) {
       return authenticate(context, username, password);
+    },
+    findUser(username, options) {
+      return findUser(context, username, options);
+    },
+    findUsers(filter, options) {
+      return findUsers(context, filter, options);
+    },
+    userExists(username, options) {
+      return userExists(context, username, options);
     },
     async testConnection() {
       await context.run(async () => {});

@@ -9,7 +9,9 @@ export type {
   ActiveDirectoryConfig,
   AttributeValue,
   AuthenticateResult,
+  FindOptions,
   LoginFailureReason,
+  LookupOptions,
   User,
 } from './types.js';
 export { formatDomainUser } from './usernames.js';
