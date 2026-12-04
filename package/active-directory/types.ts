@@ -118,6 +118,20 @@ export type AuthenticateResult =
   | { ok: true; user: User }
   | { ok: false; reason: LoginFailureReason; message: string };
 
+/** Options accepted by every lookup. Same names as the original package. */
+export interface LookupOptions {
+  /** Search below this DN instead of the config's `baseDN`. */
+  baseDN?: string;
+  /** Attributes to return, replacing the config's list or the defaults. */
+  attributes?: string[];
+}
+
+/** Options for lookups that can return many entries. */
+export interface FindOptions extends LookupOptions {
+  /** Return at most this many entries. Default: no limit. */
+  sizeLimit?: number;
+}
+
 /** The client returned by `createActiveDirectory`. */
 export interface ActiveDirectory {
   /**
@@ -132,6 +146,46 @@ export interface ActiveDirectory {
    * problems, or when the username matches more than one account.
    */
   authenticate(username: string, password: string): Promise<AuthenticateResult>;
+
+  /**
+   * Finds one user by `jdoe`, `jdoe@corp.com`, `CORP\jdoe` or a distinguished
+   * name. Resolves to `undefined` if there is no such user.
+   *
+   * Throws an `ActiveDirectoryError`: `invalid_input` for an empty or
+   * malformed username, `operation_failed` if it matches more than one account.
+   *
+   * @example
+   * const user = await ad.findUser('jdoe');
+   * if (user) console.log(user.displayName, user.mail);
+   */
+  findUser(
+    username: string,
+    options?: LookupOptions,
+  ): Promise<User | undefined>;
+
+  /**
+   * Finds every user matching an LDAP filter, such as `cn=*George*` or
+   * `(department=Sales)`. Only user accounts are returned. Without a filter,
+   * returns every user. Searches page automatically past AD's 1,000-result
+   * limit; use `sizeLimit` to cap the count.
+   *
+   * The filter is used as written: escape user input in it with `escapeFilter`.
+   *
+   * @example
+   * const sales = await ad.findUsers(`(department=${escapeFilter(input)})`);
+   */
+  findUsers(filter?: string, options?: FindOptions): Promise<User[]>;
+
+  /**
+   * Whether a user exists, by any username form.
+   *
+   * @example
+   * if (await ad.userExists('jdoe@corp.com')) { ... }
+   */
+  userExists(
+    username: string,
+    options?: Pick<LookupOptions, 'baseDN'>,
+  ): Promise<boolean>;
 
   /**
    * Connects and logs in with the service account, then disconnects.

@@ -1,5 +1,20 @@
 import type { LdapEntry } from './connection.js';
-import type { AttributeValue, User } from './types.js';
+import type { Context } from './context.js';
+import { ActiveDirectoryError } from './errors.js';
+import { USER_FILTER } from './filters.js';
+import {
+  normalizeFilter,
+  requireString,
+  validateFindOptions,
+  validateLookupOptions,
+} from './options.js';
+import type {
+  AttributeValue,
+  FindOptions,
+  LookupOptions,
+  User,
+} from './types.js';
+import { parseUsername, usernameFilter } from './usernames.js';
 import {
   accountFlags,
   accountState,
@@ -148,4 +163,94 @@ function setIfDefined(
   value: AttributeValue | undefined,
 ): void {
   if (value !== undefined) target[name] = value;
+}
+
+/** The error for a username that matches several accounts. */
+export function ambiguousUsername(
+  username: string,
+  count: number,
+): ActiveDirectoryError {
+  return new ActiveDirectoryError(
+    'operation_failed',
+    `"${username}" matches ${count} accounts. Use a userPrincipalName or distinguished name, which are unique.`,
+  );
+}
+
+/** Searches for users matching `match` (a filter), within the lookup options. */
+function searchUsers(
+  context: Context,
+  match: string | undefined,
+  options: LookupOptions & { sizeLimit?: number },
+  attributes?: string[],
+): Promise<LdapEntry[]> {
+  return context.run((connection) =>
+    connection.search(options.baseDN ?? context.baseDN, {
+      filter: match ? `(&${USER_FILTER}${match})` : USER_FILTER,
+      attributes:
+        attributes ??
+        (options.attributes
+          ? userAttributesToRequest(options.attributes)
+          : context.userAttributes),
+      binaryAttributes: BINARY_ATTRIBUTES,
+      ...(options.sizeLimit ? { sizeLimit: options.sizeLimit } : {}),
+    }),
+  );
+}
+
+/**
+ * Finds one user by `jdoe`, `jdoe@corp.com`, `CORP\jdoe` or a distinguished
+ * name. Returns `undefined` if there is no such user; throws if the username
+ * matches more than one account.
+ */
+export async function findUser(
+  context: Context,
+  username: string,
+  options: LookupOptions = {},
+): Promise<User | undefined> {
+  const parsed = parseUsername(requireString(username, 'username'));
+  validateLookupOptions(options);
+
+  const entries = await searchUsers(context, usernameFilter(parsed), options);
+  const [entry, ...others] = entries;
+  if (others.length > 0) throw ambiguousUsername(username, entries.length);
+  return entry === undefined ? undefined : toUser(entry);
+}
+
+/**
+ * Finds every user matching an LDAP filter, such as `cn=*George*` or
+ * `(department=Sales)`. The filter is combined with the default user filter,
+ * so only user accounts are returned. Without a filter, returns every user.
+ *
+ * The filter is used as written: escape any user input in it with
+ * `escapeFilter`.
+ */
+export async function findUsers(
+  context: Context,
+  filter?: string,
+  options: FindOptions = {},
+): Promise<User[]> {
+  const match =
+    filter === undefined
+      ? undefined
+      : normalizeFilter(requireString(filter, 'filter'));
+  validateFindOptions(options);
+
+  const entries = await searchUsers(context, match, options);
+  return entries.map(toUser);
+}
+
+/** Whether a user exists, by any username form. */
+export async function userExists(
+  context: Context,
+  username: string,
+  options: Pick<LookupOptions, 'baseDN'> = {},
+): Promise<boolean> {
+  const parsed = parseUsername(requireString(username, 'username'));
+  validateLookupOptions(options);
+
+  // Only the DN is needed to know the account exists.
+  const entries = await searchUsers(context, usernameFilter(parsed), options, [
+    'distinguishedName',
+  ]);
+  return entries.length > 0;
 }

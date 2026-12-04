@@ -9,7 +9,7 @@ import {
   parseUsername,
   usernameFilter,
 } from './usernames.js';
-import { BINARY_ATTRIBUTES, toUser } from './users.js';
+import { ambiguousUsername, BINARY_ATTRIBUTES, toUser } from './users.js';
 
 const INVALID_CREDENTIALS: AuthenticateResult = {
   ok: false,
@@ -67,12 +67,7 @@ export async function authenticate(
 
     const [entry, ...others] = entries;
     if (entry === undefined) return INVALID_CREDENTIALS;
-    if (others.length > 0) {
-      throw new ActiveDirectoryError(
-        'operation_failed',
-        `"${username}" matches ${entries.length} accounts. Use a userPrincipalName or distinguished name, which are unique.`,
-      );
-    }
+    if (others.length > 0) throw ambiguousUsername(username, entries.length);
 
     try {
       await connection.bind(entry.dn, password);
