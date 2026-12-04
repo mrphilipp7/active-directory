@@ -1,15 +1,8 @@
-import {
-  type Connection,
-  type ConnectionConfig,
-  LoginRejectedError,
-  type OpenConnection,
-  openConnection,
-  withConnection,
-} from './connection.js';
+import { authenticate } from './authenticate.js';
+import { type OpenConnection, openConnection } from './connection.js';
+import { createContext } from './context.js';
 import { ActiveDirectoryError } from './errors.js';
 import type { ActiveDirectory, ActiveDirectoryConfig } from './types.js';
-
-const DEFAULT_TIMEOUT = 10_000;
 
 /**
  * Creates an Active Directory client. Nothing connects until a method is
@@ -42,33 +35,14 @@ export function createActiveDirectoryWith(
   open: OpenConnection,
 ): ActiveDirectory {
   validateConfig(config);
-
-  // Copied so later changes to the caller's object have no effect.
-  const { username, password } = config;
-  const connectionConfig: ConnectionConfig = {
-    url: config.url,
-    timeout: config.timeout ?? DEFAULT_TIMEOUT,
-    ...(config.tlsOptions ? { tlsOptions: { ...config.tlsOptions } } : {}),
-  };
-
-  async function bindServiceAccount(connection: Connection): Promise<void> {
-    try {
-      await connection.bind(username, password);
-    } catch (error) {
-      if (error instanceof LoginRejectedError) {
-        throw new ActiveDirectoryError(
-          'service_bind_failed',
-          `The service account "${username}" could not log in. Check \`username\` and \`password\` in the config. Server said: ${error.serverMessage}`,
-          { cause: error },
-        );
-      }
-      throw error;
-    }
-  }
+  const context = createContext(config, open);
 
   return {
+    authenticate(username, password) {
+      return authenticate(context, username, password);
+    },
     async testConnection() {
-      await withConnection(open, connectionConfig, bindServiceAccount);
+      await context.run(async () => {});
     },
   };
 }
