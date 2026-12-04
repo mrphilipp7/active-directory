@@ -1,59 +1,65 @@
 {
   "name": "@mrphilipp7/active-directory",
   "version": "0.0.2-beta",
-  "publishConfig": {
-    "access": "public"
-  },
-  "author": {
-    "name": "Zach Philipp",
-    "url": "https://www.npmjs.com/~mrphilipp7"
+  "description": "A lightweight, TypeScript-first Active Directory client for authenticating users over LDAP.",
+  "keywords": [
+    "active-directory",
+    "ldap",
+    "ldap-client",
+    "authentication",
+    "windows-authentication",
+    "directory-service",
+    "typescript"
+  ],
+  "homepage": "https://github.com/mrphilipp7/active-directory#readme",
+  "bugs": {
+    "url": "https://github.com/mrphilipp7/active-directory/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mrphilipp7/active-directory.git"
   },
-  "main": "dist/index.js",
-  "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@types/bun": "latest",
-    "vitest": "^3.2.4"
-  },
-  "peerDependencies": {
-    "typescript": "^5"
-  },
-  "description": "A lightweight, TypeScript-ready Active Directory client for seamless authentication. (AuthN) and authorization (AuthZ) against Microsoft Active Directory using LDAP. Designed for scalability with built-in range retrieval support to efficiently handle large AD environments.",
-  "files": [
-    "dist",
-    "README.md"
-  ],
-  "homepage": "https://github.com/mrphilipp7/active-directory.git#readme",
-  "keywords": [
-    "ldap",
-    "active directory",
-    "windows",
-    "ad client",
-    "authentication",
-    "directory service",
-    "ldap client",
-    "windows authentication",
-    "user authentication",
-    "typescript"
-  ],
   "license": "MIT",
-  "private": false,
+  "author": {
+    "name": "Zach Philipp",
+    "url": "https://github.com/mrphilipp7"
+  },
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
   "scripts": {
-    "dev": "bun run package/active-directory/index.ts",
-    "build": "bun build package/active-directory/index.ts --outdir dist --target=node",
-    "build:types": "tsc -p tsconfig.build.json",
-    "prepare": "npm run build && npm run build:types",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "test": "vitest"
+    "test": "vitest",
+    "prepublishOnly": "bun run typecheck && bun run build"
   },
-  "type": "module",
-  "types": "dist/index.d.ts",
   "dependencies": {
-    "ldapts": "^8.0.4",
-    "zod": "^3.25.67"
+    "ldapts": "^9.3.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^3.2.4"
+  },
+  "packageManager": "bun@1.4.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
