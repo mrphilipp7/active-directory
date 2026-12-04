@@ -1,2 +1,1 @@
-export * from './active-directory';
-export * from './types';
+export * from './types.js';
