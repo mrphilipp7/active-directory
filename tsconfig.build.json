@@ -5,10 +5,10 @@
     "declaration": true,
     "declarationMap": true,
     "outDir": "dist",
-    "rootDir": "src", // only compile code from src
+    "rootDir": "package/active-directory", // only compile the package
     "noEmit": false // ensure output happens
   },
-  "include": ["src"],
+  "include": ["package"],
   "exclude": [
     "node_modules",
     "tests",

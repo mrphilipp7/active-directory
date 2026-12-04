@@ -11,5 +11,5 @@
     "skipLibCheck": true, // Skip type checking of dependencies to speed build
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "src/types", "tests"]
+  "include": ["package", "tests"]
 }

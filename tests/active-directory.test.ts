@@ -1,7 +1,7 @@
-import { expect, describe, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 
-import { ActiveDirectory } from '../src/core/ActiveDirectory';
+import { ActiveDirectory } from '../package/active-directory/active-directory';
 
 /*
  --- zod error format ---
@@ -111,7 +111,7 @@ describe('ActiveDirectory methods', () => {
         };
         const instance = new ActiveDirectory(config);
         await expect(instance.testConnection()).rejects.toThrowError(
-          'LDAP bind failed'
+          'LDAP bind failed',
         );
       });
       it('should pass', async () => {
@@ -143,7 +143,7 @@ describe('ActiveDirectory methods', () => {
           await instance.authenticate({
             username: `uid=${username},ou=users,dc=example,dc=org`,
             password: 'password',
-          })
+          }),
         ).toBe(true);
       });
 
@@ -159,7 +159,7 @@ describe('ActiveDirectory methods', () => {
           instance.authenticate({
             username: 'uid=john.doe,ou=users,dc=example,dc=org',
             password: 'wrong password',
-          })
+          }),
         ).rejects.toThrowError('Authentication failed');
       });
 
@@ -175,7 +175,7 @@ describe('ActiveDirectory methods', () => {
           instance.authenticate({
             username: 'uid=non-existent,ou=users,dc=example,dc=org',
             password: 'wrong password',
-          })
+          }),
         ).rejects.toThrowError('Authentication failed');
       });
 
@@ -212,7 +212,7 @@ describe('ActiveDirectory methods', () => {
         };
         const instance = new ActiveDirectory(config);
         expect(instance.formatDomainUser('test-user', 'TEST-DOMAIN')).toBe(
-          'TEST-DOMAIN\\test-user'
+          'TEST-DOMAIN\\test-user',
         );
       });
     });
