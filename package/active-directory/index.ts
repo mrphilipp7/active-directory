@@ -4,5 +4,12 @@ export {
   type ActiveDirectoryErrorCode,
 } from './errors.js';
 export { escapeDN, escapeFilter } from './filters.js';
-export type { ActiveDirectory, ActiveDirectoryConfig } from './types.js';
+export type {
+  ActiveDirectory,
+  ActiveDirectoryConfig,
+  AttributeValue,
+  AuthenticateResult,
+  LoginFailureReason,
+  User,
+} from './types.js';
 export { formatDomainUser } from './usernames.js';
