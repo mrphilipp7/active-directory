@@ -1,0 +1,1200 @@
+# @mrphilipp7/active-directory
+
+> TypeScript-first Active Directory client for Node.js 22+: authenticate users, find users and groups, and check nested group membership over LDAP. Promise-based successor to the `activedirectory` npm package.
+
+This file concatenates every page of the @mrphilipp7/active-directory documentation for tools that read one file instead of following links. See https://mrphilipp7.github.io/active-directory/llms.txt for the rules and a linked index.
+
+---
+
+# Source: /get-started
+
+# Getting Started
+
+`@mrphilipp7/active-directory` is a TypeScript client for Microsoft Active Directory over LDAP. It logs users in, finds users and groups, and checks group membership, including nested groups.
+
+It replaces the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package with the same features, promises instead of callbacks, and readable values. Coming from `activedirectory`? See [Migrating](/migrating).
+
+## Installation
+
+::: code-group
+
+```sh [npm]
+npm install @mrphilipp7/active-directory@next
+```
+
+```sh [bun]
+bun add @mrphilipp7/active-directory@next
+```
+
+```sh [pnpm]
+pnpm add @mrphilipp7/active-directory@next
+```
+
+```sh [yarn]
+yarn add @mrphilipp7/active-directory@next
+```
+
+:::
+
+`@next` installs the 1.0 release candidate. Until 1.0.0 is out, a plain install gets `0.0.2-beta`, an older version with a different API.
+
+Requires Node.js 22 or later. Works with `import` and `require`.
+
+## Basic usage
+
+```ts
+import { createActiveDirectory } from '@mrphilipp7/active-directory';
+
+const ad = createActiveDirectory({
+  url: 'ldaps://dc1.corp.example.com',
+  baseDN: 'DC=corp,DC=example,DC=com',
+  username: 'svc-app@corp.example.com',
+  password: process.env.AD_PASSWORD ?? '',
+});
+
+// Check a user's password
+const result = await ad.authenticate('jdoe', 'their-password');
+if (result.ok) {
+  console.log(`Welcome, ${result.user.displayName}`);
+} else {
+  console.log(result.reason); // e.g. 'invalid_credentials', 'account_locked'
+}
+
+// Look things up
+const user = await ad.findUser('jdoe');
+const isAdmin = await ad.isUserMemberOf('jdoe', 'Admins');
+```
+
+`username` and `password` belong to a **service account**: an AD account the app uses to search the directory. Any domain user can usually search; it doesn't need admin rights.
+
+## How connections work
+
+`createActiveDirectory` doesn't connect. Each method call opens its own connection, logs in with the service account, does its work and closes the connection. There is nothing to close, pool or reconnect, and one client can be shared by your whole app.
+
+To check the config at startup, call `testConnection`. It connects and logs in, and throws an [`ActiveDirectoryError`](/errors) saying what's wrong if that fails:
+
+```ts
+await ad.testConnection();
+```
+
+## Configuration
+
+| Option       | Type                    | Description                                                                                       |
+| ------------ | ----------------------- | ------------------------------------------------------------------------------------------------- |
+| `url`        | `string`                | The server, e.g. `ldaps://dc1.corp.example.com`. Add a port if it isn't the default (636 for `ldaps`, 389 for `ldap`). |
+| `baseDN`     | `string`                | Where searches start, e.g. `DC=corp,DC=example,DC=com`.                                            |
+| `username`   | `string`                | The service account: `svc@corp.example.com`, `CORP\svc` or a distinguished name.                   |
+| `password`   | `string`                | The service account's password.                                                                   |
+| `attributes` | `{ user?, group? }`     | Attributes to return for users and groups, replacing the [defaults](/results#default-attributes). |
+| `timeout`    | `number`                | Milliseconds allowed for connecting and for each operation. Default `10000`.                       |
+| `tlsOptions` | `tls.ConnectionOptions` | Passed to Node's `tls.connect`.                                                                    |
+
+A missing or invalid setting throws `ActiveDirectoryError` with code `invalid_input` right away, naming the setting.
+
+::: tip Don't know your baseDN?
+Ask the server. `getRootDSE` needs no login:
+
+```ts
+import { getRootDSE } from '@mrphilipp7/active-directory';
+
+const { defaultNamingContext } = await getRootDSE('ldaps://dc1.corp.example.com');
+// 'DC=corp,DC=example,DC=com'
+```
+
+:::
+
+### Secure connections
+
+Use `ldaps://` in production. Over plain `ldap://`, passwords cross the network readable, and domain controllers that require signing refuse the login.
+
+If the server's certificate comes from your company's own certificate authority, Node won't trust it by default and the connection fails with `tls_failed`. Pass the authority's certificate:
+
+```ts
+import { readFileSync } from 'node:fs';
+
+const ad = createActiveDirectory({
+  url: 'ldaps://dc1.corp.example.com',
+  baseDN: 'DC=corp,DC=example,DC=com',
+  username: 'svc-app@corp.example.com',
+  password: process.env.AD_PASSWORD ?? '',
+  tlsOptions: { ca: readFileSync('corp-root-ca.pem') },
+});
+```
+
+## Usernames and group names
+
+Every method that takes a username accepts any of these forms:
+
+| Form               | Example                               |
+| ------------------ | ------------------------------------- |
+| sAMAccountName     | `jdoe`                                |
+| userPrincipalName  | `jdoe@corp.example.com`               |
+| Down-level logon   | `CORP\jdoe`                           |
+| Distinguished name | `CN=John Doe,OU=Users,DC=corp,DC=com` |
+
+Groups are named by their common name (`Sales`) or distinguished name. Names are escaped for you.
+
+## Next steps
+
+- [Authentication](/authentication): login results and failure reasons
+- [Users](/users), [Groups](/groups) and [Membership](/membership): every lookup
+- [Results and Values](/results): what comes back and in what form
+- [Errors](/errors): what can go wrong and how to fix it
+
+---
+
+# Source: /authentication
+
+# Authentication
+
+## `authenticate(username, password)`
+
+Checks a username and password. Accepts any [username form](/get-started#usernames-and-group-names).
+
+```ts
+const result = await ad.authenticate(username, password);
+
+if (result.ok) {
+  result.user; // the user who logged in, as returned by findUser
+} else {
+  result.reason; // why the login failed
+  result.message; // a sentence you can log
+}
+```
+
+A refused login is a **result**, not an error. `authenticate` only throws an [`ActiveDirectoryError`](/errors) when something is wrong with the setup, the network or the server.
+
+```ts
+type AuthenticateResult =
+  | { ok: true; user: User }
+  | { ok: false; reason: LoginFailureReason; message: string };
+```
+
+## Failure reasons
+
+AD reports why it refused a login. `reason` is one of:
+
+| `reason`               | Meaning                                                     |
+| ---------------------- | ----------------------------------------------------------- |
+| `invalid_credentials`  | Wrong password, or no such user                             |
+| `account_locked`       | Locked out after too many failed attempts                   |
+| `account_disabled`     | The account is disabled                                     |
+| `account_expired`      | The account has expired                                     |
+| `password_expired`     | The password has expired                                    |
+| `password_must_change` | The password must be changed before the next login          |
+| `invalid_logon_hours`  | Logins aren't allowed at this time                          |
+| `invalid_workstation`  | Logins aren't allowed from this computer                    |
+
+```ts
+const result = await ad.authenticate(username, password);
+
+if (!result.ok) {
+  switch (result.reason) {
+    case 'password_expired':
+    case 'password_must_change':
+      return redirect('/change-password');
+    case 'account_locked':
+      return error('Your account is locked. Try again later or call the help desk.');
+    default:
+      return error('The username or password is incorrect.');
+  }
+}
+```
+
+::: warning Decide what users see
+An unknown username gives `invalid_credentials`, the same as a wrong password, so results don't reveal which accounts exist. The other reasons do describe the account, so choose which ones your login page shows. Logging the full `reason` server-side is always safe.
+:::
+
+## How it works
+
+1. Log in as the service account and look the user up, using whatever form the username was given in.
+2. Log in as that user with the given password.
+3. On success, return the user found in step 1.
+
+Looking the user up first is what lets `jdoe` work as well as `jdoe@corp.com`, and makes sure the password is checked against exactly one account. If a username matches more than one account, `authenticate` throws `operation_failed` instead of guessing.
+
+A few more rules:
+
+- An empty username or password gives `invalid_credentials` without contacting the server. An empty password is never sent: many servers treat it as an anonymous login and report success.
+- The service account in the config must be valid, even if your app only uses `authenticate`.
+- The returned `user` has the configured user attributes, with [readable values](/results).
+
+## Example: an Express login route
+
+```ts
+import express from 'express';
+import { createActiveDirectory } from '@mrphilipp7/active-directory';
+
+const ad = createActiveDirectory({
+  url: process.env.AD_URL!,
+  baseDN: process.env.AD_BASE_DN!,
+  username: process.env.AD_USERNAME!,
+  password: process.env.AD_PASSWORD!,
+});
+
+const app = express();
+app.use(express.json());
+
+app.post('/login', async (req, res, next) => {
+  try {
+    const result = await ad.authenticate(req.body.username, req.body.password);
+    if (!result.ok) {
+      return res.status(401).json({ reason: result.reason });
+    }
+    const isAdmin = await ad.isUserMemberOf(result.user.dn, 'App Admins');
+    res.json({ name: result.user.displayName, isAdmin });
+  } catch (error) {
+    next(error); // network, TLS or config problem
+  }
+});
+```
+
+---
+
+# Source: /migrating
+
+# Migrating from `activedirectory`
+
+This guide maps every part of the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package (0.7.x) to `@mrphilipp7/active-directory`. It is written so that a developer or a coding agent can convert a codebase file by file without guessing.
+
+## Checklist
+
+1. Install the new package and remove the old one:
+   ```sh
+   npm uninstall activedirectory
+   npm install @mrphilipp7/active-directory@next   # the 1.0 release candidate; drop @next once 1.0.0 is out
+   ```
+2. Replace the constructor with `createActiveDirectory` ([Setup](#setup)).
+3. Convert each callback call to `await` ([Methods](#methods)). Remove `util.promisify` and hand-written `new Promise` wrappers around the old methods.
+4. Replace `authenticate`'s error-or-boolean handling with the result object ([authenticate](#authenticate)).
+5. Update code that reads attribute values: dates, numbers and IDs are no longer raw strings ([Values](#values)).
+6. Replace `ad.on(...)` listeners with `try`/`catch` ([Events and errors](#events-and-errors)).
+7. Check the [behavior changes](#behavior-changes) that apply to your code.
+
+## Setup
+
+```js
+// Before
+const ActiveDirectory = require('activedirectory');
+const ad = new ActiveDirectory({
+  url: 'ldap://dc.corp.example.com',
+  baseDN: 'dc=corp,dc=example,dc=com',
+  username: 'svc@corp.example.com',
+  password: 'secret',
+});
+```
+
+```ts
+// After
+import { createActiveDirectory } from '@mrphilipp7/active-directory';
+// or: const { createActiveDirectory } = require('@mrphilipp7/active-directory');
+
+const ad = createActiveDirectory({
+  url: 'ldaps://dc.corp.example.com',
+  baseDN: 'dc=corp,dc=example,dc=com',
+  username: 'svc@corp.example.com',
+  password: 'secret',
+});
+```
+
+All constructor forms become the same call:
+
+| Before                                                          | After                                                             |
+| --------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `new ActiveDirectory(config)`                                   | `createActiveDirectory(config)`                                   |
+| `ActiveDirectory(config)` (without `new`)                       | `createActiveDirectory(config)`                                   |
+| `new ActiveDirectory(url, baseDN, username, password, defaults)` | `createActiveDirectory({ url, baseDN, username, password, ...defaults })`, keeping only the supported keys below |
+
+`createActiveDirectory` throws `ActiveDirectoryError` with code `invalid_input` if `url`, `baseDN`, `username` or `password` is missing or empty. The old package accepted an incomplete config and failed later.
+
+### Config options
+
+| Before                                    | After                                                                                     |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `url`                                     | `url`, unchanged. Must start with `ldap://` or `ldaps://`.                                 |
+| `baseDN`                                  | `baseDN`, unchanged. Now required.                                                         |
+| `username` / `bindDN`                     | `username`. Also accepts `CORP\svc` now.                                                   |
+| `password` / `bindCredentials`            | `password`                                                                                 |
+| `attributes: { user, group }`             | `attributes: { user, group }`, unchanged                                                   |
+| `tlsOptions`                              | `tlsOptions`, unchanged                                                                    |
+| `timeout`                                 | `timeout`, in milliseconds. Default is now `10000` (was no limit). Also covers connecting. |
+| `connectTimeout`                          | Remove: `timeout` covers it.                                                               |
+| `includeMembership: ['user' \| 'all']`    | Remove: pass `includeMembership: true` per call ([includeMembership](#includemembership)). |
+| `host`, `port`, `secure`                  | Remove: put them in `url`, e.g. `ldaps://host:636`.                                        |
+| `referrals`                               | Remove: referral chasing is not supported. Point `url` at a server for the domain you search. |
+| `entryParser`                             | Remove: transform the returned objects in your own code ([entryParser](#entryparser)).     |
+| `logging`, `log`                          | Remove: the package does not log.                                                          |
+| `idleTimeout`, `reconnect`, `maxConnections`, `queue*`, `socketPath` | Remove: each call opens and closes its own connection.              |
+
+## Methods
+
+Every method returns a promise. The `opts` argument, which came first in the old package, is now the last argument, and is optional everywhere.
+
+| Before                                                    | After                                                                 |
+| --------------------------------------------------------- | --------------------------------------------------------------------- |
+| `ad.authenticate(username, password, cb)`                 | `await ad.authenticate(username, password)` ([details](#authenticate)) |
+| `ad.findUser(opts, username, cb)`                         | `await ad.findUser(username, options)`                                 |
+| `ad.findUser(username, true, cb)`                         | `await ad.findUser(username, { includeMembership: true })`             |
+| `ad.findUsers(opts, cb)` / `ad.findUsers(filter, cb)`     | `await ad.findUsers(filter, options)`                                  |
+| `ad.userExists(opts, username, cb)`                       | `await ad.userExists(username, options)`                               |
+| `ad.findGroup(opts, groupName, cb)`                       | `await ad.findGroup(groupName, options)`                               |
+| `ad.findGroups(opts, cb)` / `ad.findGroups(filter, cb)`   | `await ad.findGroups(filter, options)`                                 |
+| `ad.groupExists(opts, groupName, cb)`                     | `await ad.groupExists(groupName, options)`                             |
+| `ad.isUserMemberOf(opts, username, groupName, cb)`        | `await ad.isUserMemberOf(username, groupName)`                         |
+| `ad.getGroupMembershipForUser(opts, username, cb)`        | `await ad.getGroupMembershipForUser(username, options)`                |
+| `ad.getGroupMembershipForGroup(opts, groupName, cb)`      | `await ad.getGroupMembershipForGroup(groupName, options)`              |
+| `ad.getUsersForGroup(opts, groupName, cb)`                | `await ad.getUsersForGroup(groupName, options)`                        |
+| `ad.find(opts, cb)` / `ad.find(filter, cb)`               | `await ad.find(filter, options)`                                       |
+| `ad.findDeletedObjects(opts, cb)`                         | `await ad.findDeletedObjects(filter, options)`                         |
+| `ad.getRootDSE(cb)`                                       | `await ad.getRootDSE()`                                                |
+| `ad.getRootDSE(url, attributes, cb)`                      | `await getRootDSE(url, { attributes })`                                |
+| `ActiveDirectory.prototype.getRootDSE(url, attributes, cb)` | `await getRootDSE(url, { attributes })`, imported from the package    |
+| `user.isMemberOf(groupCn)`                                | `user.groups?.some((g) => g.cn?.toLowerCase() === groupCn.toLowerCase())`, or `await ad.isUserMemberOf(username, groupCn)` |
+| `ActiveDirectory.filters`                                 | Remove: write filters as strings and escape values with `escapeFilter` |
+
+### Converting a callback call
+
+```js
+// Before
+ad.findUser('jdoe', function (err, user) {
+  if (err) {
+    console.log('ERROR: ' + JSON.stringify(err));
+    return;
+  }
+  if (!user) console.log('User not found.');
+  else console.log(user.displayName);
+});
+```
+
+```ts
+// After
+try {
+  const user = await ad.findUser('jdoe');
+  if (!user) console.log('User not found.');
+  else console.log(user.displayName);
+} catch (error) {
+  console.log('ERROR:', error);
+}
+```
+
+Hand-written promise wrappers disappear:
+
+```js
+// Before
+const findUser = (name) =>
+  new Promise((resolve, reject) =>
+    ad.findUser(name, (err, user) => (err ? reject(err) : resolve(user))),
+  );
+// or: const findUser = util.promisify(ad.findUser.bind(ad));
+const user = await findUser('jdoe');
+```
+
+```ts
+// After
+const user = await ad.findUser('jdoe');
+```
+
+### authenticate
+
+The old method called back with an error **and** `false` for a wrong password, so code had to treat a normal failed login as an error. The new one resolves to a result and only throws for setup, network or server problems.
+
+```js
+// Before
+ad.authenticate(username, password, function (err, auth) {
+  if (err) {
+    // wrong password, locked account, network down... all land here
+    return res.status(401).send('Login failed');
+  }
+  if (auth) res.send('Welcome');
+  else res.status(401).send('Login failed');
+});
+```
+
+```ts
+// After
+const result = await ad.authenticate(username, password);
+if (result.ok) {
+  res.send(`Welcome, ${result.user.displayName}`);
+} else {
+  // result.reason: 'invalid_credentials' | 'account_locked' | 'account_disabled'
+  //   | 'account_expired' | 'password_expired' | 'password_must_change'
+  //   | 'invalid_logon_hours' | 'invalid_workstation'
+  res.status(401).send(result.message);
+}
+// Network, TLS and config problems still throw an ActiveDirectoryError.
+```
+
+Code that inspected the old error to find the reason, such as matching `data 775` or `data 532` in `err.lde_message`, should switch on `result.reason` instead.
+
+Other changes:
+
+- The old method logged in directly with the username as given, so it only worked with a UPN (`jdoe@corp.com`), `CORP\jdoe` or a DN. The new one first looks the user up with the service account, so `jdoe` works too, and returns the user on success (`result.user`).
+- Because of that lookup, the service account in the config must be valid even if the app only uses `authenticate`.
+- An empty username or password gives `{ ok: false, reason: 'invalid_credentials' }` without contacting the server, as before.
+
+### Options (`opts`)
+
+| Before                    | After                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `opts.baseDN`             | `options.baseDN`                                                                              |
+| `opts.attributes`         | `options.attributes`. `['*']` still returns every attribute.                                  |
+| `opts.sizeLimit`          | `options.sizeLimit`                                                                           |
+| `opts.filter`             | The `filter` argument of `findUsers`, `findGroups`, `find` and `findDeletedObjects`           |
+| `opts.includeMembership`  | `options.includeMembership: true` on `findUser`, `findUsers` and `find`                       |
+| `opts.scope`              | Remove: searches always cover the whole subtree below `baseDN`. Use a narrower `baseDN`.      |
+| `opts.timeLimit`          | Remove: use the config's `timeout`.                                                           |
+| `opts.includeDeleted`     | Remove: use `findDeletedObjects`.                                                             |
+| `opts.entryParser`        | Remove: see [entryParser](#entryparser).                                                      |
+| `opts.paged`, `opts.controls` | Remove: paging is automatic.                                                              |
+
+When the old code passed a filter string as `opts`, pass it as the first argument instead:
+
+```js
+ad.findUsers('cn=*George*', cb);          // before
+await ad.findUsers('cn=*George*');        // after
+ad.find({ filter: '(mail=*@corp.com)', attributes: ['mail'] }, cb);         // before
+await ad.find('(mail=*@corp.com)', { attributes: ['mail'] });               // after
+```
+
+### includeMembership
+
+| Before                                                            | After                                                                 |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Config `includeMembership: ['user']` or `['all']`                 | Pass `{ includeMembership: true }` on each `findUser`/`findUsers`/`find` call that needs `user.groups`. |
+| `opts.includeMembership: ['user']`                                | `{ includeMembership: true }`                                         |
+| `includeMembership: ['group']` (groups on `findGroup` results)    | `await ad.getGroupMembershipForGroup(groupName)`                       |
+| `findUser(username, true, cb)` / `findUsers(opts, true, cb)`      | `{ includeMembership: true }`                                         |
+
+`user.groups` still holds `Group` objects, nested groups included.
+
+### entryParser
+
+There is no per-entry hook. Transform the results after the call:
+
+```js
+// Before
+const ad = new ActiveDirectory({ ...config, entryParser: (entry, raw, cb) => {
+  entry.retrievedAt = new Date();
+  cb(entry);
+}});
+```
+
+```ts
+// After
+const users = (await ad.findUsers('cn=*')).map((user) => ({
+  ...user,
+  retrievedAt: new Date(),
+}));
+```
+
+The most common reason for an `entryParser` was to read `objectGUID` and `objectSid` as binary. They are now returned by default as formatted strings, so those parsers can simply be deleted.
+
+## Values
+
+The old package returned every attribute as the raw string from the directory. The new one converts known attributes. Update code that parsed these values itself:
+
+| Attribute                                                                       | Before                                   | After                                                           |
+| ------------------------------------------------------------------------------- | ---------------------------------------- | --------------------------------------------------------------- |
+| `whenCreated`, `whenChanged`                                                    | `'20250714093012.0Z'`                    | `Date`                                                          |
+| `pwdLastSet`, `lockoutTime`, `accountExpires`, `lastLogon`, `lastLogonTimestamp`, `lastLogoff`, `badPasswordTime` | `'133650000000000000'` (100-ns ticks since 1601) | `Date`. Left out when `0` or "never" (`9223372036854775807`). |
+| `userAccountControl`, `groupType`, `primaryGroupID`, `sAMAccountType`, `badPwdCount`, `logonCount` | `'512'`                   | `512` (number)                                                  |
+| `objectGUID`                                                                    | Not returned by default; garbled text if requested | `'3f2504e0-4f89-11d3-9a0c-0305e82c3301'`, returned by default   |
+| `objectSid`                                                                     | Not returned by default; garbled text if requested | `'S-1-5-21-...-1104'`, returned by default                      |
+| `memberOf`, `member`, `objectClass`, `proxyAddresses`, `servicePrincipalName`... | A string with one value, an array with several | Always `string[]`                                               |
+| `isDeleted` (deleted objects)                                                   | `'TRUE'`                                 | `true`                                                          |
+| Any other attribute                                                             | String, or array with several values     | Unchanged                                                       |
+
+Users also get flags computed for you. Replace bit-mask code with them:
+
+| Before                                                    | After                       |
+| --------------------------------------------------------- | --------------------------- |
+| `(parseInt(user.userAccountControl) & 2) !== 0`           | `user.disabled`             |
+| `(parseInt(user.userAccountControl) & 0x10000) !== 0`     | `user.passwordNeverExpires` |
+| `(parseInt(user.userAccountControl) & 0x20) !== 0`        | `user.passwordNotRequired`  |
+| `(parseInt(user.userAccountControl) & 0x40000) !== 0`     | `user.smartcardRequired`    |
+| `user.lockoutTime && user.lockoutTime !== '0'`            | `user.locked` (reads AD's computed lockout state, so it is also correct after the lockout period ends) |
+| Comparing `pwdLastSet` with the domain's max password age | `user.passwordExpired`      |
+
+Examples:
+
+```js
+// Before
+const created = new Date(user.whenCreated.replace(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d).*$/, '$1-$2-$3T$4:$5:$6Z'));
+const groups = [].concat(user.memberOf || []);
+
+// After
+const created = user.whenCreated; // already a Date
+const groups = user.memberOf ?? []; // already an array
+```
+
+`dn` is still on every user and group. The default attribute lists are the same as the old package's documented defaults, plus `objectGUID` and `objectSid`.
+
+## Events and errors
+
+The old client was an `EventEmitter`. The new one has no events.
+
+| Before                                   | After                                                         |
+| ---------------------------------------- | ------------------------------------------------------------- |
+| `ad.on('error', fn)`                     | `try`/`catch` around the call                                 |
+| `ad.on('user' \| 'users' \| 'group' \| 'groups' \| 'other', fn)` | Use the method's return value                 |
+| `ad.on('done', fn)`                      | Code after the `await`                                        |
+| `ad.on('deleted' \| 'entry:deleted', fn)` | Use `findDeletedObjects`'s return value                      |
+
+Errors are `ActiveDirectoryError` instances with a `code`, instead of raw ldapjs errors:
+
+| Old error                                                  | New `code`            |
+| ---------------------------------------------------------- | --------------------- |
+| `ECONNREFUSED`, `ENOTFOUND`, ...                           | `unreachable`         |
+| Timeouts                                                   | `timeout`             |
+| Certificate errors (`DEPTH_ZERO_SELF_SIGNED_CERT`, ...)    | `tls_failed`          |
+| `InvalidCredentialsError` for the **service account**      | `service_bind_failed` |
+| `InvalidCredentialsError` in `authenticate`                | Not an error: `{ ok: false, reason }` |
+| Other LDAP errors                                          | `operation_failed`    |
+| Missing or invalid config or arguments                     | `invalid_input`       |
+
+```ts
+import { ActiveDirectoryError } from '@mrphilipp7/active-directory';
+
+try {
+  await ad.findUser('jdoe');
+} catch (error) {
+  if (error instanceof ActiveDirectoryError) console.log(error.code, error.message);
+  throw error;
+}
+```
+
+## Behavior changes
+
+- **Empty results are empty arrays.** When nothing matched, the old `findUsers`, `findGroups` and `find` called back with `undefined`. The new methods return `[]`, and `find` returns `{ users: [], groups: [], other: [] }`. Checks like `if (!users || users.length === 0)` keep working; `if (!users)` alone no longer detects "none found".
+- **Single lookups no longer pick the first match.** When a username or group name matched several entries, the old `findUser` and `findGroup` returned the first one. The new ones throw `operation_failed`. Use a userPrincipalName or DN, which are unique.
+- **Username matching.** The old package matched a plain username against both `sAMAccountName` and `userPrincipalName`. The new one picks by form: a name with `@` matches `userPrincipalName`, `CORP\jdoe` and plain names match `sAMAccountName`, and a DN matches `distinguishedName`.
+- **Names are escaped.** Usernames and group names are now escaped before they go into a filter, so names containing `*`, `(` or `)` match literally. Filters you pass in are still used as written: escape user input in them with `escapeFilter`.
+- **Filters always keep the type restriction.** The old `findUsers({ filter })` and `findGroups({ filter })` replaced the built-in user or group filter with yours. The new methods always combine your filter with it, so `findUsers` returns only users. Use `find` for unrestricted searches.
+- **Nested membership is resolved by the server.** The membership methods give the same answers as before, in one query instead of one per level.
+- **`isUserMemberOf` returns `false`** for an unknown user or group (unchanged), and throws `operation_failed` if the group name matches several groups.
+- **`findDeletedObjects` attributes.** Like the old method, it searches the domain's `CN=Deleted Objects` container (found from the server's `defaultNamingContext`), or `options.baseDN` if given. The old method returned a fixed list of attributes by default; the new one returns every attribute AD keeps on deleted objects unless `attributes` is set.
+- **Each call uses its own connection.** There is no connection pool and nothing to close.
+
+## TypeScript
+
+The package ships its types. Useful imports:
+
+```ts
+import type {
+  ActiveDirectory,       // the client
+  ActiveDirectoryConfig, // createActiveDirectory's argument
+  User,
+  Group,
+  AuthenticateResult,
+  FindResult,
+} from '@mrphilipp7/active-directory';
+```
+
+---
+
+# Source: /users
+
+# Users
+
+All user lookups return only user accounts: computers, groups and contacts are left out. Results have [readable values](/results).
+
+## `findUser(username, options?)`
+
+Finds one user by any [username form](/get-started#usernames-and-group-names). Resolves to `User | undefined`.
+
+```ts
+const user = await ad.findUser('jdoe@corp.example.com');
+
+if (!user) {
+  console.log('No such user');
+} else if (user.locked) {
+  console.log(`Locked out since ${user.lockoutTime?.toLocaleString()}`);
+}
+```
+
+| Option              | Description                                                                    |
+| ------------------- | ------------------------------------------------------------------------------ |
+| `baseDN`            | Search below this DN instead of the config's.                                   |
+| `attributes`        | Attributes to return, replacing the configured or default list.                 |
+| `includeMembership` | Also fetch every group the user is in, nested ones included, into `user.groups`. |
+
+```ts
+const user = await ad.findUser('jdoe', {
+  attributes: ['displayName', 'mail', 'department', 'manager'],
+  includeMembership: true,
+});
+user?.groups?.map((group) => group.cn); // ['Sales', 'All Staff', ...]
+```
+
+Throws `operation_failed` if the username matches more than one account. A `sAMAccountName` is unique within a domain, but if your `baseDN` covers several domains, use a `userPrincipalName` or distinguished name.
+
+## `findUsers(filter?, options?)`
+
+Finds every user matching an [LDAP filter](/options#filters). Resolves to `User[]`, empty when nothing matches. Without a filter, returns every user.
+
+```ts
+const georges = await ad.findUsers('cn=*George*');
+const sales = await ad.findUsers(`(department=${escapeFilter(input)})`);
+const everyone = await ad.findUsers();
+```
+
+| Option              | Description                                                                      |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `baseDN`            | Search below this DN instead of the config's.                                     |
+| `attributes`        | Attributes to return.                                                             |
+| `sizeLimit`         | Return at most this many users.                                                   |
+| `includeMembership` | Fill `groups` on every user. Costs one extra search per user, so use it with care. |
+
+Results page automatically past AD's 1,000-per-request limit.
+
+## `userExists(username, options?)`
+
+Whether a user exists. Resolves to `boolean`. Accepts `baseDN` as an option.
+
+```ts
+if (await ad.userExists('jdoe')) {
+  // ...
+}
+```
+
+Unlike `findUser`, it doesn't throw when the username matches several accounts: they all exist.
+
+## Type
+
+```ts
+interface User {
+  dn: string;
+  distinguishedName?: string;
+  sAMAccountName?: string;
+  userPrincipalName?: string;
+  mail?: string;
+  cn?: string;
+  sn?: string;
+  givenName?: string;
+  initials?: string;
+  displayName?: string;
+  employeeID?: string;
+  comment?: string;
+  description?: string;
+  objectGUID?: string;
+  objectSid?: string;
+  memberOf?: string[];
+  whenCreated?: Date;
+  whenChanged?: Date;
+  pwdLastSet?: Date;
+  lockoutTime?: Date;
+  lastLogonTimestamp?: Date;
+  accountExpires?: Date;
+  userAccountControl?: number;
+  disabled?: boolean;
+  locked?: boolean;
+  passwordExpired?: boolean;
+  passwordNeverExpires?: boolean;
+  passwordNotRequired?: boolean;
+  smartcardRequired?: boolean;
+  groups?: Group[]; // with includeMembership
+  [attribute: string]: AttributeValue | Group[] | undefined; // anything else you request
+}
+```
+
+Only attributes that were requested and are set on the account are present. See [Results and Values](/results) for how each is converted.
+
+---
+
+# Source: /groups
+
+# Groups
+
+All group lookups return only groups. Results have [readable values](/results).
+
+## `findGroup(groupName, options?)`
+
+Finds one group by common name (`Sales`) or distinguished name. Resolves to `Group | undefined`.
+
+```ts
+const group = await ad.findGroup('Sales');
+console.log(group?.description);
+```
+
+| Option       | Description                                                     |
+| ------------ | --------------------------------------------------------------- |
+| `baseDN`     | Search below this DN instead of the config's.                    |
+| `attributes` | Attributes to return, replacing the configured or default list.  |
+
+Throws `operation_failed` if the name matches more than one group. Common names don't have to be unique across OUs; when they aren't, use the distinguished name.
+
+### Members
+
+`member` isn't returned by default. Ask for it to get the DNs of the group's direct members:
+
+```ts
+const group = await ad.findGroup('Sales', { attributes: ['cn', 'member'] });
+group?.member; // ['CN=John Doe,OU=Users,DC=corp,DC=com', ...]
+```
+
+AD returns at most 1,500 values of an attribute per request. Larger lists are fetched in further requests and merged, so `member` is always complete.
+
+`member` lists direct members only, and includes groups. For every user in the group, nested groups included, use [`getUsersForGroup`](/membership#getusersforgroup-groupname-options).
+
+## `findGroups(filter?, options?)`
+
+Finds every group matching an [LDAP filter](/options#filters). Resolves to `Group[]`, empty when nothing matches. Without a filter, returns every group.
+
+```ts
+const appGroups = await ad.findGroups('cn=App-*');
+```
+
+Options: `baseDN`, `attributes`, `sizeLimit`.
+
+## `groupExists(groupName, options?)`
+
+Whether a group exists. Resolves to `boolean`. Accepts `baseDN` as an option.
+
+```ts
+if (!(await ad.groupExists('App Admins'))) {
+  throw new Error('Create the "App Admins" group first.');
+}
+```
+
+## Type
+
+```ts
+interface Group {
+  dn: string;
+  distinguishedName?: string;
+  cn?: string;
+  description?: string;
+  objectCategory?: string;
+  sAMAccountName?: string;
+  mail?: string;
+  objectGUID?: string;
+  objectSid?: string;
+  member?: string[];
+  memberOf?: string[];
+  groupType?: number;
+  whenCreated?: Date;
+  whenChanged?: Date;
+  [attribute: string]: AttributeValue | undefined; // anything else you request
+}
+```
+
+---
+
+# Source: /membership
+
+# Membership
+
+Every membership method follows **nested groups**. If `jdoe` is in `Admins`, and `Admins` is in `IT`, then `jdoe` is a member of both.
+
+AD does the nesting on the server (with its `LDAP_MATCHING_RULE_IN_CHAIN` rule), so each answer takes one search however deep the groups go.
+
+## `isUserMemberOf(username, groupName)`
+
+Whether a user is in a group, directly or through nested groups. Resolves to `boolean`.
+
+```ts
+if (await ad.isUserMemberOf('jdoe', 'App Admins')) {
+  // allow
+}
+```
+
+Resolves to `false` if the user or the group doesn't exist. Throws `operation_failed` if either name matches more than one entry.
+
+## `getGroupMembershipForUser(username, options?)`
+
+Every group a user is in, directly or through nested groups. Resolves to `Group[]`.
+
+```ts
+const groups = await ad.getGroupMembershipForUser('jdoe');
+const names = groups.map((group) => group.cn);
+```
+
+## `getGroupMembershipForGroup(groupName, options?)`
+
+Every group a group is in, directly or through nested groups. Resolves to `Group[]`.
+
+```ts
+const parents = await ad.getGroupMembershipForGroup('Admins'); // [IT, ...]
+```
+
+## `getUsersForGroup(groupName, options?)`
+
+Every user in a group, directly or through nested groups. Resolves to `User[]`. Groups inside the group are followed, not returned.
+
+```ts
+const members = await ad.getUsersForGroup('Sales');
+const emails = members.map((user) => user.mail);
+```
+
+## Options
+
+| Option       | Description                                                              |
+| ------------ | ------------------------------------------------------------------------ |
+| `baseDN`     | Where to search for the **results**.                                      |
+| `attributes` | Attributes to return for each result.                                     |
+| `sizeLimit`  | Return at most this many results.                                         |
+
+The named user or group is always looked up from the config's `baseDN`. So you can narrow results to one OU without the user lookup failing:
+
+```ts
+const appGroups = await ad.getGroupMembershipForUser('jdoe', {
+  baseDN: 'OU=App Groups,DC=corp,DC=com',
+});
+```
+
+An unknown user or group gives `[]`.
+
+## `includeMembership`
+
+`findUser`, `findUsers` and `find` can add each user's groups as `user.groups`, saving a second call:
+
+```ts
+const user = await ad.findUser('jdoe', { includeMembership: true });
+user?.groups; // Group[], nested groups included
+```
+
+It costs one extra search per user. With `findUsers` over many users, prefer `getUsersForGroup` for the groups you care about.
+
+## Primary groups
+
+Every user has a primary group, usually "Domain Users". AD stores it as a number on the user (`primaryGroupID`) rather than as membership, so it is not seen by these methods. In practice this only matters for "Domain Users", which every user is in anyway.
+
+---
+
+# Source: /search
+
+# Search and Server Info
+
+## `find(filter, options?)`
+
+Finds every entry matching an [LDAP filter](/options#filters) and sorts them by kind. Resolves to `{ users, groups, other }`.
+
+```ts
+const { users, groups, other } = await ad.find('cn=*Smith*');
+```
+
+- `users` and `groups` are converted the same way as from [`findUsers`](/users) and [`findGroups`](/groups).
+- `other` holds everything else, such as computers, contacts and OUs, as `DirectoryEntry` objects: `dn` plus whatever attributes they have.
+
+The filter is required. Options: `baseDN`, `attributes` (applies to every kind), `sizeLimit`, and `includeMembership` (adds `groups` to users).
+
+## `findDeletedObjects(filter?, options?)`
+
+Finds objects in AD's Deleted Objects container: accounts and groups that were deleted but not yet purged. Resolves to `DirectoryEntry[]`.
+
+```ts
+const [deleted] = await ad.findDeletedObjects('sAMAccountName=jdoe');
+deleted?.lastKnownParent; // 'OU=Users,DC=corp,DC=com'
+deleted?.isDeleted; // true
+```
+
+- Searches the domain's `CN=Deleted Objects` container, which it finds from the server's `defaultNamingContext`, so it works even when the config's `baseDN` is an OU. To search another container, pass it as `baseDN`.
+- Returns every attribute AD keeps on deleted objects unless `attributes` is set.
+- Listing deleted objects requires permission, which only administrators have by default. Without it, the result is empty.
+
+Options: `baseDN`, `attributes`, `sizeLimit`.
+
+## `getRootDSE()`
+
+Reads the server's root entry (the "root DSE"): what the server is and what it supports. No login is needed.
+
+There are two ways to call it:
+
+```ts
+// With a client: reads the configured server
+const rootDSE = await ad.getRootDSE();
+
+// Without a config: any server
+import { getRootDSE } from '@mrphilipp7/active-directory';
+const rootDSE = await getRootDSE('ldaps://dc1.corp.example.com', {
+  timeout: 5000,
+  tlsOptions: { ca },
+});
+```
+
+Both accept `attributes` to return only some values.
+
+```ts
+interface RootDSE {
+  defaultNamingContext?: string; // the domain, e.g. 'DC=corp,DC=example,DC=com'
+  rootDomainNamingContext?: string;
+  configurationNamingContext?: string;
+  schemaNamingContext?: string;
+  namingContexts?: string[];
+  dnsHostName?: string; // e.g. 'dc1.corp.example.com'
+  serverName?: string;
+  dsServiceName?: string;
+  ldapServiceName?: string;
+  currentTime?: Date;
+  domainFunctionality?: number;
+  forestFunctionality?: number;
+  domainControllerFunctionality?: number;
+  supportedLDAPVersion?: string[];
+  supportedControl?: string[];
+  supportedCapabilities?: string[];
+  supportedExtension?: string[];
+  supportedSASLMechanisms?: string[];
+  supportedLDAPPolicies?: string[];
+  isSynchronized?: boolean;
+  isGlobalCatalogReady?: boolean;
+  highestCommittedUSN?: string;
+}
+```
+
+---
+
+# Source: /options
+
+# Options and Filters
+
+## Options
+
+Options are always the last argument, and always optional.
+
+| Option              | Type       | Used by                                             | Description                                                     |
+| ------------------- | ---------- | --------------------------------------------------- | --------------------------------------------------------------- |
+| `baseDN`            | `string`   | every lookup                                        | Search below this DN instead of the config's `baseDN`.           |
+| `attributes`        | `string[]` | every lookup except `userExists` and `groupExists`  | Attributes to return, replacing the configured or default list.  |
+| `sizeLimit`         | `number`   | methods that return arrays                          | Return at most this many entries.                                |
+| `includeMembership` | `boolean`  | `findUser`, `findUsers`, `find`                     | Add `groups` to each user, nested groups included.               |
+
+Invalid options throw `invalid_input` before anything connects.
+
+### `attributes`
+
+Replaces the list, so name everything you want back:
+
+```ts
+await ad.findUser('jdoe', { attributes: ['displayName', 'mail', 'department'] });
+```
+
+`['*']` returns every attribute that has a value. `dn` is always included. To change the lists for every call, set `attributes.user` and `attributes.group` in the config.
+
+### `baseDN`
+
+Limits the search to part of the directory:
+
+```ts
+await ad.findUsers('cn=*', { baseDN: 'OU=Contractors,DC=corp,DC=com' });
+```
+
+In [membership methods](/membership#options), `baseDN` applies to the results, not to the user or group you name.
+
+## Filters
+
+`findUsers`, `findGroups`, `find` and `findDeletedObjects` take a standard [LDAP filter](https://ldap.com/ldap-filters/):
+
+| Filter                                 | Matches                                      |
+| -------------------------------------- | -------------------------------------------- |
+| `(department=Sales)`                   | `department` is exactly `Sales`              |
+| `(cn=*George*)`                        | `cn` contains `George`                       |
+| `(mail=*)`                             | `mail` is set                                |
+| `(&(department=Sales)(title=Manager))` | both                                         |
+| `(\|(department=Sales)(department=HR))` | either                                      |
+| `(!(mail=*))`                          | `mail` is not set                            |
+
+Outer parentheses are optional: `cn=*George*` works. Unbalanced parentheses throw `invalid_input` before anything connects.
+
+`findUsers` and `findGroups` combine your filter with their own, so they only ever return users or groups. `find` uses your filter alone.
+
+### Escaping user input
+
+Filters are used as written. If part of one comes from a user, escape it with `escapeFilter`, or input like `*` or `)(` changes what the filter matches:
+
+```ts
+import { escapeFilter } from '@mrphilipp7/active-directory';
+
+await ad.findUsers(`(mail=${escapeFilter(input)})`); // ✅
+await ad.findUsers(`(mail=${input})`); // ❌ input "*" matches every user
+```
+
+Usernames and group names passed to methods like `findUser` and `isUserMemberOf` are escaped for you.
+
+## Helpers
+
+| Function                           | Returns                                                                                             |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `escapeFilter(value)`              | `value` safe to use inside a filter: `escapeFilter('a*(b)')` → `'a\2a\28b\29'`                       |
+| `escapeDN(value)`                  | `value` safe to use as one part of a DN: `escapeDN('Smith, John')` → `'Smith\, John'`                |
+| `formatDomainUser(username, domain)` | The `DOMAIN\username` form: `formatDomainUser('jdoe', 'CORP')` → `'CORP\jdoe'`. Unchanged if it already has a domain. |
+
+```ts
+import { escapeDN } from '@mrphilipp7/active-directory';
+
+const dn = `CN=${escapeDN(fullName)},OU=Users,DC=corp,DC=com`;
+```
+
+---
+
+# Source: /results
+
+# Results and Values
+
+Users, groups and other entries are plain objects. Each attribute sits directly on the object under its AD name, and every result has a `dn`:
+
+```ts
+const user = await ad.findUser('jdoe');
+user?.dn; // 'CN=John Doe,OU=Users,DC=corp,DC=com'
+user?.mail; // 'jdoe@corp.example.com'
+user?.department; // any attribute you request, under its AD name
+```
+
+Only attributes that were requested **and** have a value are present. A missing attribute is `undefined`, never an empty string.
+
+## Value conversions
+
+AD stores many values in formats that are awkward to use. They are converted for you:
+
+| Attribute                                                                                                              | Raw AD value              | Returned as                                               |
+| ---------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------------------------------------------------------- |
+| `whenCreated`, `whenChanged`                                                                                           | `'20250714093012.0Z'`     | `Date`                                                    |
+| `pwdLastSet`, `lockoutTime`, `accountExpires`, `lastLogon`, `lastLogonTimestamp`, `lastLogoff`, `badPasswordTime`       | `'133650000000000000'`    | `Date`; left out when not set or "never"                  |
+| `userAccountControl`, `groupType`, `primaryGroupID`, `sAMAccountType`, `badPwdCount`, `logonCount`                      | `'512'`                   | `number`                                                  |
+| `objectGUID`                                                                                                           | 16 bytes                  | `'3f2504e0-4f89-11d3-9a0c-0305e82c3301'`                  |
+| `objectSid`                                                                                                            | bytes                     | `'S-1-5-21-1004336348-1177238915-682003330-512'`          |
+| `memberOf`, `member`, `objectClass`, `proxyAddresses`, `servicePrincipalName`, `url`, `otherTelephone`, `otherMobile`, `otherHomePhone`, `otherMailbox` | one or more values | Always `string[]`, even with one value |
+| `isDeleted`                                                                                                            | `'TRUE'`                  | `boolean`                                                 |
+| Any other text attribute                                                                                               |                           | `string`, or `string[]` if it has several values          |
+| Any other binary attribute, e.g. `thumbnailPhoto`                                                                      | bytes                     | `Uint8Array`, or `Uint8Array[]`                           |
+
+Attribute names match case-insensitively, as in LDAP, and keep the spelling the server returned.
+
+Some values are left out rather than shown as odd dates: a `pwdLastSet` of `0` (the user must change their password at next login), a `lockoutTime` of `0` (not locked), and an `accountExpires` of `0` or "never".
+
+## Account flags
+
+Users also get booleans for the most-checked account states:
+
+| Flag                   | `true` when                                     | Comes from                              |
+| ---------------------- | ----------------------------------------------- | --------------------------------------- |
+| `disabled`             | The account is disabled                         | `userAccountControl`                    |
+| `passwordNeverExpires` | The password never expires                      | `userAccountControl`                    |
+| `passwordNotRequired`  | The account may have an empty password          | `userAccountControl`                    |
+| `smartcardRequired`    | Logging in needs a smart card                   | `userAccountControl`                    |
+| `locked`               | The account is locked out right now             | AD's computed account state             |
+| `passwordExpired`      | The password has expired                        | AD's computed account state             |
+
+The first four are present when `userAccountControl` is among the requested attributes (it is by default). `locked` and `passwordExpired` are always computed by AD for the current moment, so `locked` is correct even after a lockout has timed out, which `lockoutTime` alone can't tell you.
+
+## Default attributes
+
+Returned unless the config or the call sets `attributes`:
+
+- **Users:** `distinguishedName`, `userPrincipalName`, `sAMAccountName`, `mail`, `lockoutTime`, `whenCreated`, `pwdLastSet`, `userAccountControl`, `employeeID`, `sn`, `givenName`, `initials`, `cn`, `displayName`, `comment`, `description`, `objectGUID`, `objectSid`
+- **Groups:** `distinguishedName`, `objectCategory`, `cn`, `description`, `objectGUID`, `objectSid`
+
+These are the `activedirectory` package's defaults, plus `objectGUID` and `objectSid`, which give every result a permanent ID that survives renames and moves.
+
+## Types
+
+All result types are exported:
+
+```ts
+import type {
+  User,
+  Group,
+  DirectoryEntry,
+  FindResult,
+  RootDSE,
+  AuthenticateResult,
+  AttributeValue,
+} from '@mrphilipp7/active-directory';
+```
+
+---
+
+# Source: /errors
+
+# Errors
+
+Methods throw an `ActiveDirectoryError` when they can't do their job. It has a `code` to branch on and a `message` that says what to fix:
+
+```ts
+import { ActiveDirectoryError } from '@mrphilipp7/active-directory';
+
+try {
+  const user = await ad.findUser(username);
+} catch (error) {
+  if (error instanceof ActiveDirectoryError) {
+    console.error(error.code, error.message);
+  }
+  throw error;
+}
+```
+
+A refused login is not an error: [`authenticate`](/authentication) returns `{ ok: false, reason }` for that. Neither is "not found": lookups return `undefined`, `false` or `[]`.
+
+## Codes
+
+| `code`                | Meaning                                                           | Usual fix                                                                 |
+| --------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `invalid_input`       | A bad config, argument, option or filter. Thrown before connecting. | Fix the call; the message names the argument.                              |
+| `unreachable`         | The server can't be reached.                                       | Check the host name, port and firewall, and that the server is up.         |
+| `timeout`             | The server didn't answer within `timeout`.                         | Check the network, or raise `timeout`.                                     |
+| `tls_failed`          | The secure connection failed, e.g. an untrusted certificate.       | Pass your certificate authority in `tlsOptions.ca`.                        |
+| `service_bind_failed` | The service account in the config couldn't log in.                 | Check `username` and `password`; the message includes the server's reason. |
+| `operation_failed`    | The server refused a request, or a name matched several entries.   | Read the message; for ambiguous names, use a UPN or distinguished name.    |
+
+`error.cause` holds the underlying error when there is one.
+
+## Retrying
+
+`unreachable` and `timeout` are usually temporary. The rest need a change to the config or the call, so retrying won't help:
+
+```ts
+const temporary = new Set(['unreachable', 'timeout']);
+
+function isTemporary(error: unknown): boolean {
+  return error instanceof ActiveDirectoryError && temporary.has(error.code);
+}
+```
+
+## Checking the setup
+
+`testConnection` connects and logs in with the service account, and throws one of the errors above if that fails. Call it at startup to find config problems early:
+
+```ts
+await ad.testConnection();
+```
+
+---
+
+# Source: /about
+
+# About
+
+`@mrphilipp7/active-directory` is maintained by [Zach Philipp](https://mrphilipp7.github.io).
+
+It started as a TypeScript successor to the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package, which is no longer maintained, and covers everything that package did.
+
+For more projects and information, visit [mrphilipp7.github.io](https://mrphilipp7.github.io).
+
+---
+
+# Source: /license
+
+# License
+
+`@mrphilipp7/active-directory` is released under the MIT License.
+
+## MIT License
+
+Copyright (c) 2025 Zach Philipp
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
