@@ -6,6 +6,7 @@ import {
   withConnection,
 } from './connection.js';
 import { ActiveDirectoryError } from './errors.js';
+import { groupAttributesToRequest } from './groups.js';
 import type { ActiveDirectoryConfig } from './types.js';
 import { userAttributesToRequest } from './users.js';
 
@@ -16,6 +17,8 @@ export interface Context {
   baseDN: string;
   /** User attributes to request, including the internal computed one. */
   userAttributes: string[];
+  /** Group attributes to request. */
+  groupAttributes: string[];
   /**
    * Opens a connection, logs in as the service account, runs `use`, and
    * always closes the connection afterwards.
@@ -32,6 +35,9 @@ export function createContext(
   const { username, password, baseDN } = config;
   const userAttributes = userAttributesToRequest(
     config.attributes?.user ? [...config.attributes.user] : undefined,
+  );
+  const groupAttributes = groupAttributesToRequest(
+    config.attributes?.group ? [...config.attributes.group] : undefined,
   );
   const connectionConfig: ConnectionConfig = {
     url: config.url,
@@ -57,6 +63,7 @@ export function createContext(
   return {
     baseDN,
     userAttributes,
+    groupAttributes,
     run(use) {
       return withConnection(open, connectionConfig, async (connection) => {
         await bindServiceAccount(connection);

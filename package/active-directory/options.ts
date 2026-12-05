@@ -79,3 +79,25 @@ export function normalizeFilter(filter: string): string {
   }
   return wrapped;
 }
+
+/** Checks `includeMembership`, accepted by the user lookups. */
+export function validateIncludeMembership(options: {
+  includeMembership?: unknown;
+}): void {
+  const { includeMembership } = options;
+  if (
+    includeMembership !== undefined &&
+    typeof includeMembership !== 'boolean'
+  ) {
+    throw invalid('options.includeMembership must be true or false.');
+  }
+}
+
+/** Throws `invalid_input` unless `name` is a non-blank string. Returns it trimmed. */
+export function requireName(value: unknown, name: string): string {
+  const trimmed = requireString(value, name).trim();
+  if (trimmed === '') {
+    throw invalid(`${name} is empty.`);
+  }
+  return trimmed;
+}
