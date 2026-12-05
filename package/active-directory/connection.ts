@@ -5,7 +5,12 @@
  * anywhere else.
  */
 import type { ConnectionOptions as TlsOptions } from 'node:tls';
-import { Client, InvalidCredentialsError, ResultCodeError } from 'ldapts';
+import {
+  Client,
+  Control,
+  InvalidCredentialsError,
+  ResultCodeError,
+} from 'ldapts';
 
 import { ActiveDirectoryError } from './errors.js';
 
@@ -28,6 +33,8 @@ export interface SearchOptions {
   binaryAttributes?: string[];
   /** Maximum entries to return. Default: no limit. */
   sizeLimit?: number;
+  /** Include deleted objects (AD's "show deleted" control). Default: false. */
+  showDeleted?: boolean;
 }
 
 export interface Connection {
@@ -76,6 +83,9 @@ export function serverText(message: string): string {
 /** AD returns at most 1,000 entries per page by default. */
 const PAGE_SIZE = 1000;
 
+/** AD's LDAP_SERVER_SHOW_DELETED_OID control. */
+const SHOW_DELETED = '1.2.840.113556.1.4.417';
+
 /** Opens a connection backed by ldapts. The socket connects on first use. */
 export const openConnection: OpenConnection = (config) => {
   const client = new Client({
@@ -101,16 +111,24 @@ export const openConnection: OpenConnection = (config) => {
 
     async search(baseDN, options) {
       try {
-        const { searchEntries } = await client.search(baseDN, {
-          filter: options.filter,
-          scope: options.scope ?? 'sub',
-          paged: { pageSize: PAGE_SIZE },
-          ...(options.attributes ? { attributes: options.attributes } : {}),
-          ...(options.binaryAttributes
-            ? { explicitBufferAttributes: options.binaryAttributes }
-            : {}),
-          ...(options.sizeLimit ? { sizeLimit: options.sizeLimit } : {}),
-        });
+        const { searchEntries } = await client.search(
+          baseDN,
+          {
+            filter: options.filter,
+            scope: options.scope ?? 'sub',
+            paged: { pageSize: PAGE_SIZE },
+            ...(options.attributes ? { attributes: options.attributes } : {}),
+            ...(options.binaryAttributes
+              ? { explicitBufferAttributes: options.binaryAttributes }
+              : {}),
+            ...(options.sizeLimit ? { sizeLimit: options.sizeLimit } : {}),
+          },
+          // Critical, so a server without the control fails loudly instead
+          // of quietly returning no deleted objects.
+          options.showDeleted
+            ? [new Control(SHOW_DELETED, { critical: true })]
+            : undefined,
+        );
         return searchEntries.map(toLdapEntry);
       } catch (error) {
         throw toActiveDirectoryError(error, config.url);

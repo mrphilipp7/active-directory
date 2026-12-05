@@ -4,15 +4,20 @@ export {
   type ActiveDirectoryErrorCode,
 } from './errors.js';
 export { escapeDN, escapeFilter } from './filters.js';
+export { getRootDSE } from './root-dse.js';
 export type {
   ActiveDirectory,
   ActiveDirectoryConfig,
   AttributeValue,
   AuthenticateResult,
+  DirectoryEntry,
   FindOptions,
+  FindResult,
   Group,
   LoginFailureReason,
   LookupOptions,
+  RootDSE,
+  RootDSEOptions,
   User,
   UserFindOptions,
   UserLookupOptions,

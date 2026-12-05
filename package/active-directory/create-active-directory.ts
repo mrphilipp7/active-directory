@@ -2,6 +2,7 @@ import { authenticate } from './authenticate.js';
 import { type OpenConnection, openConnection } from './connection.js';
 import { createContext } from './context.js';
 import { ActiveDirectoryError } from './errors.js';
+import { find, findDeletedObjects } from './find.js';
 import { findGroup, findGroups, groupExists } from './groups.js';
 import {
   getGroupMembershipForGroup,
@@ -9,6 +10,8 @@ import {
   getUsersForGroup,
   isUserMemberOf,
 } from './membership.js';
+import { validateTimeout, validateUrl } from './options.js';
+import { getRootDSEFor } from './root-dse.js';
 import type { ActiveDirectory, ActiveDirectoryConfig } from './types.js';
 import { findUser, findUsers, userExists } from './users.js';
 
@@ -79,6 +82,15 @@ export function createActiveDirectoryWith(
     getUsersForGroup(groupName, options) {
       return getUsersForGroup(context, groupName, options);
     },
+    find(filter, options) {
+      return find(context, filter, options);
+    },
+    findDeletedObjects(filter, options) {
+      return findDeletedObjects(context, filter, options);
+    },
+    getRootDSE(options) {
+      return getRootDSEFor(context, options);
+    },
     async testConnection() {
       await context.run(async () => {});
     },
@@ -91,11 +103,7 @@ function validateConfig(config: ActiveDirectoryConfig): void {
   }
   const { url, baseDN, username, password, timeout, attributes } = config;
 
-  if (typeof url !== 'string' || !/^ldaps?:\/\/[^/]+/i.test(url)) {
-    throw invalid(
-      'config.url must be an ldap:// or ldaps:// url, e.g. "ldaps://dc1.corp.example.com".',
-    );
-  }
+  validateUrl(url, 'config.url');
   if (typeof baseDN !== 'string' || baseDN.trim() === '') {
     throw invalid(
       'config.baseDN must be a non-empty string, e.g. "DC=corp,DC=example,DC=com".',
@@ -109,12 +117,7 @@ function validateConfig(config: ActiveDirectoryConfig): void {
   if (typeof password !== 'string' || password === '') {
     throw invalid('config.password must be a non-empty string.');
   }
-  if (
-    timeout !== undefined &&
-    (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout <= 0)
-  ) {
-    throw invalid('config.timeout must be a positive number of milliseconds.');
-  }
+  validateTimeout(timeout, 'config.timeout');
   if (attributes !== undefined) {
     for (const kind of ['user', 'group'] as const) {
       const list = attributes[kind];

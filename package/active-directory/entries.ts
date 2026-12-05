@@ -8,7 +8,7 @@ import {
 } from './values.js';
 
 /** Attribute names are matched case-insensitively, as LDAP does. */
-const GENERALIZED_TIME = new Set(['whencreated', 'whenchanged']);
+const GENERALIZED_TIME = new Set(['whencreated', 'whenchanged', 'currenttime']);
 const FILETIME = new Set([
   'accountexpires',
   'badpasswordtime',
@@ -26,6 +26,15 @@ const INTEGER = new Set([
   'primarygroupid',
   'samaccounttype',
   'grouptype',
+  'domainfunctionality',
+  'forestfunctionality',
+  'domaincontrollerfunctionality',
+]);
+/** `TRUE` / `FALSE` in the directory, booleans once converted. */
+const BOOLEAN = new Set([
+  'isdeleted',
+  'issynchronized',
+  'isglobalcatalogready',
 ]);
 /** Always arrays, even with a single value. */
 const MULTI_VALUED = new Set([
@@ -39,6 +48,14 @@ const MULTI_VALUED = new Set([
   'otherhomephone',
   'othermailbox',
   'url',
+  // Root DSE
+  'namingcontexts',
+  'supportedcapabilities',
+  'supportedcontrol',
+  'supportedextension',
+  'supportedldappolicies',
+  'supportedldapversion',
+  'supportedsaslmechanisms',
 ]);
 
 /**
@@ -61,6 +78,8 @@ export function convertEntry(entry: LdapEntry): Record<string, AttributeValue> {
       setIfDefined(converted, name, parseFileTime(first));
     } else if (INTEGER.has(key)) {
       setIfDefined(converted, name, toInteger(first));
+    } else if (BOOLEAN.has(key)) {
+      setIfDefined(converted, name, toBoolean(first));
     } else if (MULTI_VALUED.has(key)) {
       converted[name] = values;
     } else {
@@ -88,6 +107,11 @@ export function convertEntry(entry: LdapEntry): Record<string, AttributeValue> {
 function toInteger(value: string): number | undefined {
   const number = Number(value);
   return Number.isInteger(number) ? number : undefined;
+}
+
+function toBoolean(value: string): boolean | undefined {
+  const upper = value.toUpperCase();
+  return upper === 'TRUE' ? true : upper === 'FALSE' ? false : undefined;
 }
 
 function setIfDefined(
