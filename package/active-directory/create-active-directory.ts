@@ -2,6 +2,13 @@ import { authenticate } from './authenticate.js';
 import { type OpenConnection, openConnection } from './connection.js';
 import { createContext } from './context.js';
 import { ActiveDirectoryError } from './errors.js';
+import { findGroup, findGroups, groupExists } from './groups.js';
+import {
+  getGroupMembershipForGroup,
+  getGroupMembershipForUser,
+  getUsersForGroup,
+  isUserMemberOf,
+} from './membership.js';
 import type { ActiveDirectory, ActiveDirectoryConfig } from './types.js';
 import { findUser, findUsers, userExists } from './users.js';
 
@@ -50,6 +57,27 @@ export function createActiveDirectoryWith(
     },
     userExists(username, options) {
       return userExists(context, username, options);
+    },
+    findGroup(groupName, options) {
+      return findGroup(context, groupName, options);
+    },
+    findGroups(filter, options) {
+      return findGroups(context, filter, options);
+    },
+    groupExists(groupName, options) {
+      return groupExists(context, groupName, options);
+    },
+    isUserMemberOf(username, groupName) {
+      return isUserMemberOf(context, username, groupName);
+    },
+    getGroupMembershipForUser(username, options) {
+      return getGroupMembershipForUser(context, username, options);
+    },
+    getGroupMembershipForGroup(groupName, options) {
+      return getGroupMembershipForGroup(context, groupName, options);
+    },
+    getUsersForGroup(groupName, options) {
+      return getUsersForGroup(context, groupName, options);
     },
     async testConnection() {
       await context.run(async () => {});

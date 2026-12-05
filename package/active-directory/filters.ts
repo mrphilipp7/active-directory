@@ -41,3 +41,14 @@ export const USER_FILTER =
 /** Matches groups, excluding users, people and computers. Same as the original `activedirectory` package. */
 export const GROUP_FILTER =
   '(&(objectClass=group)(!(objectClass=computer))(!(objectClass=user))(!(objectClass=person)))';
+
+/** AD's LDAP_MATCHING_RULE_IN_CHAIN: follows nested group membership on the server. */
+const IN_CHAIN = '1.2.840.113556.1.4.1941';
+
+/**
+ * A filter that matches entries whose `attribute` (`member` or `memberOf`)
+ * contains `dn` directly or through nested groups.
+ */
+export function inChain(attribute: 'member' | 'memberOf', dn: string): string {
+  return `(${attribute}:${IN_CHAIN}:=${escapeFilter(dn)})`;
+}

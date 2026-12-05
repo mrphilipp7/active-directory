@@ -98,6 +98,44 @@ export interface User {
   passwordNotRequired?: boolean;
   /** Logging in requires a smart card. Present when `userAccountControl` was returned. */
   smartcardRequired?: boolean;
+  /**
+   * Every group the user belongs to, directly or through nested groups.
+   * Present only when the lookup was made with `includeMembership: true`.
+   */
+  groups?: Group[];
+  [attribute: string]: AttributeValue | Group[] | undefined;
+}
+
+/**
+ * A group. Like `User`, attributes sit directly on the object under their AD
+ * names, with readable values. Only attributes that were requested and are
+ * set on the group are present.
+ */
+export interface Group {
+  /** The distinguished name, e.g. `CN=Sales,OU=Groups,DC=corp,DC=com`. */
+  dn: string;
+  distinguishedName?: string;
+  cn?: string;
+  description?: string;
+  objectCategory?: string;
+  sAMAccountName?: string;
+  mail?: string;
+  /** The group's permanent ID, e.g. `3f2504e0-4f89-11d3-9a0c-0305e82c3301`. */
+  objectGUID?: string;
+  /** The security identifier, e.g. `S-1-5-21-…-1105`. */
+  objectSid?: string;
+  /**
+   * The DNs of the group's direct members. Not returned by default: add
+   * `member` to the attributes to get it. Complete even past AD's
+   * 1,500-value limit.
+   */
+  member?: string[];
+  /** The DNs of the groups this group directly belongs to. */
+  memberOf?: string[];
+  /** The raw group type flags. */
+  groupType?: number;
+  whenCreated?: Date;
+  whenChanged?: Date;
   [attribute: string]: AttributeValue | undefined;
 }
 
@@ -132,6 +170,24 @@ export interface FindOptions extends LookupOptions {
   sizeLimit?: number;
 }
 
+/** Options for `findUser`. */
+export interface UserLookupOptions extends LookupOptions {
+  /**
+   * Also fetch every group the user belongs to, directly or through nested
+   * groups, into `user.groups`. Costs one more search per user.
+   */
+  includeMembership?: boolean;
+}
+
+/** Options for `findUsers`. */
+export interface UserFindOptions extends FindOptions {
+  /**
+   * Also fetch every group each user belongs to, directly or through nested
+   * groups, into `user.groups`. Costs one more search per user.
+   */
+  includeMembership?: boolean;
+}
+
 /** The client returned by `createActiveDirectory`. */
 export interface ActiveDirectory {
   /**
@@ -160,7 +216,7 @@ export interface ActiveDirectory {
    */
   findUser(
     username: string,
-    options?: LookupOptions,
+    options?: UserLookupOptions,
   ): Promise<User | undefined>;
 
   /**
@@ -174,7 +230,7 @@ export interface ActiveDirectory {
    * @example
    * const sales = await ad.findUsers(`(department=${escapeFilter(input)})`);
    */
-  findUsers(filter?: string, options?: FindOptions): Promise<User[]>;
+  findUsers(filter?: string, options?: UserFindOptions): Promise<User[]>;
 
   /**
    * Whether a user exists, by any username form.
@@ -186,6 +242,97 @@ export interface ActiveDirectory {
     username: string,
     options?: Pick<LookupOptions, 'baseDN'>,
   ): Promise<boolean>;
+
+  /**
+   * Finds one group by its common name (`cn`), e.g. `Sales`, or its
+   * distinguished name. Resolves to `undefined` if there is no such group.
+   *
+   * Throws an `ActiveDirectoryError`: `invalid_input` for an empty name,
+   * `operation_failed` if the name matches more than one group.
+   *
+   * @example
+   * const group = await ad.findGroup('Sales', { attributes: ['cn', 'member'] });
+   * console.log(group?.member); // every member's DN
+   */
+  findGroup(
+    groupName: string,
+    options?: LookupOptions,
+  ): Promise<Group | undefined>;
+
+  /**
+   * Finds every group matching an LDAP filter, such as `cn=Sales*`. Only
+   * groups are returned. Without a filter, returns every group.
+   *
+   * The filter is used as written: escape user input in it with `escapeFilter`.
+   *
+   * @example
+   * const groups = await ad.findGroups('cn=App-*');
+   */
+  findGroups(filter?: string, options?: FindOptions): Promise<Group[]>;
+
+  /**
+   * Whether a group exists, by common name or distinguished name.
+   *
+   * @example
+   * if (await ad.groupExists('Sales')) { ... }
+   */
+  groupExists(
+    groupName: string,
+    options?: Pick<LookupOptions, 'baseDN'>,
+  ): Promise<boolean>;
+
+  /**
+   * Whether a user belongs to a group, directly or through nested groups.
+   * Resolves to `false` if the user or the group does not exist.
+   *
+   * Membership through a user's primary group (usually "Domain Users") is not
+   * stored in the directory as membership, so it is not seen.
+   *
+   * @example
+   * if (await ad.isUserMemberOf('jdoe', 'Admins')) { ... }
+   */
+  isUserMemberOf(username: string, groupName: string): Promise<boolean>;
+
+  /**
+   * Every group a user belongs to, directly or through nested groups.
+   * Resolves to an empty array if the user does not exist.
+   *
+   * `options.baseDN` limits where the groups are searched for; the user is
+   * looked up from the config's `baseDN`.
+   *
+   * @example
+   * const groups = await ad.getGroupMembershipForUser('jdoe');
+   * const names = groups.map((group) => group.cn);
+   */
+  getGroupMembershipForUser(
+    username: string,
+    options?: FindOptions,
+  ): Promise<Group[]>;
+
+  /**
+   * Every group a group belongs to, directly or through nested groups.
+   * Resolves to an empty array if the group does not exist.
+   *
+   * `options.baseDN` limits where the groups are searched for; the named
+   * group is looked up from the config's `baseDN`.
+   */
+  getGroupMembershipForGroup(
+    groupName: string,
+    options?: FindOptions,
+  ): Promise<Group[]>;
+
+  /**
+   * Every user in a group, directly or through nested groups. Resolves to an
+   * empty array if the group does not exist.
+   *
+   * `options.baseDN` limits where the users are searched for; the group is
+   * looked up from the config's `baseDN`.
+   *
+   * @example
+   * const members = await ad.getUsersForGroup('Sales');
+   * const emails = members.map((user) => user.mail);
+   */
+  getUsersForGroup(groupName: string, options?: FindOptions): Promise<User[]>;
 
   /**
    * Connects and logs in with the service account, then disconnects.

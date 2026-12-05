@@ -10,6 +10,11 @@ export type ParsedUsername =
 
 const DN_PATTERN = /^[a-z][a-z0-9-]*=[^,]+,/i;
 
+/** Whether a name is written as a distinguished name, e.g. `CN=Sales,DC=corp,DC=com`. */
+export function isDistinguishedName(name: string): boolean {
+  return DN_PATTERN.test(name);
+}
+
 /**
  * Works out which form a username was written in:
  * - `CN=John Doe,OU=Users,DC=corp,DC=com` → distinguished name
@@ -26,7 +31,7 @@ export function parseUsername(input: string): ParsedUsername {
   }
 
   // Checked first: a DN's values may themselves contain '@' or '\'.
-  if (DN_PATTERN.test(username)) {
+  if (isDistinguishedName(username)) {
     return { form: 'dn', dn: username };
   }
 
