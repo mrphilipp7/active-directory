@@ -196,8 +196,33 @@ describe('findDeletedObjects', () => {
     },
   );
 
+  /**
+   * A client whose config baseDN is an OU, over a directory whose root DSE
+   * reports `domain` (or nothing, for `null`) and whose other searches return `entries`.
+   */
+  function deletedSetup(
+    entries: LdapEntry[] = [],
+    domain: string | null = 'DC=corp,DC=com',
+  ) {
+    const searches: { baseDN: string; options: SearchOptions }[] = [];
+    const server = fakeServer({
+      search(baseDN, options) {
+        searches.push({ baseDN, options });
+        if (baseDN === '') {
+          return [entry('', domain ? { defaultNamingContext: [domain] } : {})];
+        }
+        return entries;
+      },
+    });
+    const ad = createActiveDirectoryWith(
+      { ...config, baseDN: 'OU=Staff,DC=corp,DC=com' },
+      server.open,
+    );
+    return { ad, server, searches };
+  }
+
   test('returns the deleted objects, converted', async () => {
-    const { ad } = setup([DELETED]);
+    const { ad } = deletedSetup([DELETED]);
     const [found] = await ad.findDeletedObjects();
     expect(found).toEqual({
       dn: DELETED.dn,
@@ -208,30 +233,45 @@ describe('findDeletedObjects', () => {
     });
   });
 
-  test('searches the Deleted Objects container with the show-deleted control', async () => {
-    const { ad, searches } = setup();
+  test("finds the container from the domain, not the config's baseDN, like the original", async () => {
+    const { ad, server, searches } = deletedSetup();
     await ad.findDeletedObjects();
-    expect(searches[0]).toEqual({
-      baseDN: 'CN=Deleted Objects,DC=corp,DC=com',
-      options: {
-        filter: '(isDeleted=TRUE)',
-        binaryAttributes: ['objectGUID', 'objectSid'],
-        showDeleted: true,
+    expect(searches).toEqual([
+      {
+        baseDN: '',
+        options: {
+          filter: '(objectClass=*)',
+          scope: 'base',
+          attributes: ['defaultNamingContext'],
+        },
       },
-    });
+      {
+        baseDN: 'CN=Deleted Objects,DC=corp,DC=com',
+        options: {
+          filter: '(isDeleted=TRUE)',
+          scope: 'one',
+          binaryAttributes: ['objectGUID', 'objectSid'],
+          showDeleted: true,
+        },
+      },
+    ]);
+    // Both searches share one connection.
+    expect(server.configs).toHaveLength(1);
   });
 
-  test('combines a filter, and passes baseDN, attributes and sizeLimit', async () => {
-    const { ad, searches } = setup();
+  test('uses options.baseDN without asking for the domain, and passes the other options', async () => {
+    const { ad, searches } = deletedSetup();
     await ad.findDeletedObjects('sAMAccountName=jdoe', {
       baseDN: 'CN=Deleted Objects,DC=other,DC=com',
       attributes: ['sAMAccountName'],
       sizeLimit: 10,
     });
+    expect(searches).toHaveLength(1);
     expect(searches[0]).toMatchObject({
       baseDN: 'CN=Deleted Objects,DC=other,DC=com',
       options: {
         filter: '(&(isDeleted=TRUE)(sAMAccountName=jdoe))',
+        scope: 'one',
         attributes: ['sAMAccountName'],
         sizeLimit: 10,
         showDeleted: true,
@@ -239,8 +279,15 @@ describe('findDeletedObjects', () => {
     });
   });
 
+  test('throws operation_failed when the server does not report its domain', async () => {
+    const { ad } = deletedSetup([], null);
+    const error = await rejection(ad.findDeletedObjects());
+    expect(error.code).toBe('operation_failed');
+    expect(error.message).toContain('options.baseDN');
+  });
+
   test('throws invalid_input for a bad filter without connecting', async () => {
-    const { ad, server } = setup();
+    const { ad, server } = deletedSetup();
     const error = await rejection(
       Promise.resolve().then(() => ad.findDeletedObjects('cn=a)')),
     );
