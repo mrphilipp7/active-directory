@@ -182,7 +182,7 @@ import { getRootDSE } from '@mrphilipp7/active-directory';
 const { defaultNamingContext } = await getRootDSE('ldaps://dc1.corp.example.com');
 ```
 
-`findDeletedObjects` searches `CN=Deleted Objects,<baseDN>`; if `baseDN` is an OU, pass the container in `options.baseDN`. By default only administrators may list deleted objects.
+`findDeletedObjects` searches the domain's Deleted Objects container, whatever the config's `baseDN`. By default only administrators may list deleted objects.
 
 ### Options
 

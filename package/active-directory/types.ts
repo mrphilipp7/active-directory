@@ -414,8 +414,9 @@ export interface ActiveDirectory {
    * narrowed by an LDAP filter, such as `sAMAccountName=jdoe`. Returns every
    * attribute AD keeps on them unless `options.attributes` is set.
    *
-   * Searches `CN=Deleted Objects,<config baseDN>`. If the config's `baseDN` is
-   * an OU rather than the domain, pass the container in `options.baseDN`.
+   * Searches the domain's `CN=Deleted Objects` container, found from the
+   * server's `defaultNamingContext`, so it works even when the config's
+   * `baseDN` is an OU. `options.baseDN` names another container instead.
    * The service account needs permission to list deleted objects (by default
    * only administrators have it); otherwise the result is empty.
    *

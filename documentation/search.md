@@ -23,7 +23,7 @@ deleted?.lastKnownParent; // 'OU=Users,DC=corp,DC=com'
 deleted?.isDeleted; // true
 ```
 
-- Searches `CN=Deleted Objects,<baseDN>`. If your config's `baseDN` is an OU rather than the domain, pass the container: `{ baseDN: 'CN=Deleted Objects,DC=corp,DC=com' }`.
+- Searches the domain's `CN=Deleted Objects` container, which it finds from the server's `defaultNamingContext`, so it works even when the config's `baseDN` is an OU. To search another container, pass it as `baseDN`.
 - Returns every attribute AD keeps on deleted objects unless `attributes` is set.
 - Listing deleted objects requires permission, which only administrators have by default. Without it, the result is empty.
 
