@@ -129,7 +129,7 @@ export const openConnection: OpenConnection = (config) => {
             ? [new Control(SHOW_DELETED, { critical: true })]
             : undefined,
         );
-        return searchEntries.map(toLdapEntry);
+        return limitEntries(searchEntries, options.sizeLimit).map(toLdapEntry);
       } catch (error) {
         throw toActiveDirectoryError(error, config.url);
       }
@@ -144,6 +144,17 @@ export const openConnection: OpenConnection = (config) => {
     },
   };
 };
+
+/**
+ * At most `sizeLimit` entries. The limit is also sent to the server, but
+ * servers don't all honor it (Samba ignores it, and paging can bypass it), so
+ * it is enforced here too.
+ */
+export function limitEntries<T>(entries: T[], sizeLimit?: number): T[] {
+  return sizeLimit && entries.length > sizeLimit
+    ? entries.slice(0, sizeLimit)
+    : entries;
+}
 
 /** Opens a connection, runs `use`, and always closes the connection afterwards. */
 export async function withConnection<T>(
@@ -245,7 +256,7 @@ export function toActiveDirectoryError(
         : '';
     return new ActiveDirectoryError(
       'operation_failed',
-      `The server rejected the request (LDAP result ${error.code}): ${error.message}${hint}`,
+      `The server rejected the request (LDAP result ${error.code}): ${serverText(error.message)}${hint}`,
       { cause: error },
     );
   }

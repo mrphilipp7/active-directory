@@ -45,6 +45,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
+    "test:live": "bun tests/live-ad.ts",
     "prepublishOnly": "bun run typecheck && bun run build",
     "docs:llms": "bun documentation/.vitepress/llms-full.ts",
     "docs:dev": "vitepress dev documentation",
