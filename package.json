@@ -37,8 +37,7 @@
   "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "MIGRATING.md",
-    "llms.txt"
+    "MIGRATING.md"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
@@ -46,7 +45,12 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test": "bun test",
-    "prepublishOnly": "bun run typecheck && bun run build"
+    "prepublishOnly": "bun run typecheck && bun run build",
+    "docs:llms": "bun documentation/.vitepress/llms-full.ts",
+    "docs:dev": "vitepress dev documentation",
+    "docs:build": "bun run docs:llms && vitepress build documentation",
+    "docs:preview": "vitepress preview documentation",
+    "docs:deploy": "bun run docs:build && gh-pages -d documentation/.vitepress/dist --no-history"
   },
   "dependencies": {
     "ldapts": "^9.3.6"
@@ -55,7 +59,9 @@
     "@biomejs/biome": "2.6.10",
     "@types/bun": "^1.4.5",
     "@types/node": "^22.0.0",
-    "typescript": "^7.0.2"
+    "gh-pages": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vitepress": "^2.0.0-alpha.21"
   },
   "packageManager": "bun@1.4.0",
   "engines": {

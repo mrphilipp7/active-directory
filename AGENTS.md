@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instructions for coding agents working on this repository. For how to *use* the package, see [README.md](./README.md) and [llms.txt](./llms.txt).
+Instructions for coding agents working on this repository. For how to *use* the package, see [README.md](./README.md) and the docs site in `documentation/`.
 
 ## What this is
 
@@ -10,14 +10,18 @@ Instructions for coding agents working on this repository. For how to *use* the 
 
 Bun is the package manager and test runner. `bun.lock` is the only lockfile.
 
-| Command             | Does                                               |
-| ------------------- | -------------------------------------------------- |
-| `bun install`       | Install dependencies                               |
-| `bun test`          | Run the tests                                      |
-| `bun run typecheck` | Type-check the package and the tests               |
-| `bun run lint`      | Biome: lint, format and import order               |
-| `bun run lint:fix`  | Apply Biome's fixes                                |
-| `bun run build`     | Compile to `dist/` with `tsc`                      |
+| Command               | Does                                                                 |
+| --------------------- | -------------------------------------------------------------------- |
+| `bun install`         | Install dependencies                                                 |
+| `bun test`            | Run the tests                                                        |
+| `bun run typecheck`   | Type-check the package and the tests                                 |
+| `bun run lint`        | Biome: lint, format and import order                                 |
+| `bun run lint:fix`    | Apply Biome's fixes                                                  |
+| `bun run build`       | Compile to `dist/` with `tsc`                                        |
+| `bun run docs:dev`    | Run the docs site locally                                            |
+| `bun run docs:llms`   | Regenerate `documentation/public/llms-full.txt`                      |
+| `bun run docs:build`  | Regenerate `llms-full.txt` and build the docs site                   |
+| `bun run docs:deploy` | Build the docs site and publish it to GitHub Pages (maintainer only) |
 
 Before finishing a change, run `bun run lint:fix`, then `bun run typecheck`, `bun run lint` and `bun test`. All must pass.
 
@@ -35,8 +39,14 @@ package/active-directory/   source
   ranges.ts                 range retrieval for attributes past 1,500 values
   filters.ts usernames.ts options.ts ad-errors.ts errors.ts   helpers
 tests/                      bun tests, one file per module; fake-connection.ts fakes the server
-assets/                     logo
-documentation/ .github/ .husky/   reserved, empty for now
+documentation/              VitePress docs site (mrphilipp7.github.io/active-directory)
+  .vitepress/pages.ts       the page list: sidebar order and llms-full.txt order
+  .vitepress/llms-full.ts   builds public/llms-full.txt from the pages
+  public/                   llms.txt, llms-full.txt (generated), logo.png (dark) and logo-light.png
+  .vitepress/theme/         shows the logo banner above the home page title, light or dark to match the theme
+  migrating.md              includes ../MIGRATING.md; edit that file, not this one
+assets/                     README logos: logo.png (dark) and logo-light.png
+.github/ .husky/            reserved, empty for now
 ```
 
 ## Rules
@@ -49,7 +59,7 @@ documentation/ .github/ .husky/   reserved, empty for now
 - **Validate before connecting.** Bad arguments throw `ActiveDirectoryError('invalid_input', ...)` before any connection is opened, with a message that names the argument and says what is expected.
 - **Errors say what to fix.** New error messages name the setting or argument at fault.
 - **Escape every value put into a filter or DN** with `escapeFilter` / `escapeDN`.
-- **Public API changes** go in `types.ts` with JSDoc and an `@example`, are exported from `index.ts`, and are reflected in README.md, llms.txt and, if they affect migration, MIGRATING.md. `llms-full.txt` is README.md followed by MIGRATING.md: regenerate it after editing either.
+- **Public API changes** go in `types.ts` with JSDoc and an `@example`, are exported from `index.ts`, and are documented on the matching page in `documentation/`, in `documentation/public/llms.txt` if they change the rules agents follow, in README.md if they change the overview, and in MIGRATING.md if they affect migration. Then run `bun run docs:llms` to regenerate `llms-full.txt`. A new page goes in `.vitepress/pages.ts`.
 - **Tests** go in the same change as the code, run against `fakeServer()` from `tests/fake-connection.ts`, and need no LDAP server or Docker. Test that invalid input fails without connecting (`server.configs` stays empty).
 - **Markdown is not formatted by Biome.** Keep the existing style by hand.
 

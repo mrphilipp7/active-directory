@@ -37,10 +37,17 @@ Full method list on the client: `authenticate`, `testConnection`, `findUser`, `f
 
 ## Docs
 
-- [llms-full.txt](https://github.com/mrphilipp7/active-directory/blob/main/llms-full.txt): the README and the migration guide in one file
-- [README](https://github.com/mrphilipp7/active-directory/blob/main/README.md): configuration, every method, options, result values and errors
-- [Type definitions](https://github.com/mrphilipp7/active-directory/blob/main/package/active-directory/types.ts): every method and type, with JSDoc examples
+- [Getting Started](https://mrphilipp7.github.io/active-directory/get-started): install, configuration, TLS, username forms, how connections work
+- [Authentication](https://mrphilipp7.github.io/active-directory/authentication): `authenticate` results and every failure reason
+- [Users](https://mrphilipp7.github.io/active-directory/users): `findUser`, `findUsers`, `userExists` and the `User` type
+- [Groups](https://mrphilipp7.github.io/active-directory/groups): `findGroup`, `findGroups`, `groupExists`, complete `member` lists and the `Group` type
+- [Membership](https://mrphilipp7.github.io/active-directory/membership): nested membership methods, `includeMembership`, and how `baseDN` applies
+- [Search and Server Info](https://mrphilipp7.github.io/active-directory/search): `find`, `findDeletedObjects`, `getRootDSE`
+- [Options and Filters](https://mrphilipp7.github.io/active-directory/options): every option, LDAP filter syntax, `escapeFilter`, `escapeDN`, `formatDomainUser`
+- [Results and Values](https://mrphilipp7.github.io/active-directory/results): how each attribute is converted, account flags, default attributes
+- [Errors](https://mrphilipp7.github.io/active-directory/errors): every `ActiveDirectoryError` code and its fix
+- [llms-full.txt](https://mrphilipp7.github.io/active-directory/llms-full.txt): every page above in one file
 
 ## Migrating from `activedirectory`
 
-- [MIGRATING.md](https://github.com/mrphilipp7/active-directory/blob/main/MIGRATING.md): old to new mapping for the constructor, config, every method, options, values, events and errors. Also at `node_modules/@mrphilipp7/active-directory/MIGRATING.md` once installed. When converting a codebase, follow its checklist.
+- [Migrating](https://mrphilipp7.github.io/active-directory/migrating): old to new mapping for the constructor, config, every method, options, values, events and errors. Also at `node_modules/@mrphilipp7/active-directory/MIGRATING.md` once installed. When converting a codebase, follow its checklist.
