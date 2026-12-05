@@ -1,12 +1,15 @@
 <p align="center">
-  <img src="assets/logo.png" alt="active directory logo" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.png" />
+    <img src="assets/logo-light.png" alt="active directory logo" width="100%" />
+  </picture>
 </p>
 
 # @mrphilipp7/active-directory
 
 A TypeScript-first Active Directory client for Node.js: log users in, look up users and groups, and check group membership over LDAP.
 
-It is a modern successor to the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package, with the same features, promises instead of callbacks, readable values (dates as `Date`, account flags as booleans), and nested group membership resolved by the server. Coming from `activedirectory`? See [MIGRATING.md](./MIGRATING.md).
+It is a modern successor to the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package, with the same features, promises instead of callbacks, readable values (dates as `Date`, account flags as booleans), and nested group membership resolved by the server. Coming from `activedirectory`? See [MIGRATING.md](./MIGRATING.md). Full documentation is at [mrphilipp7.github.io/active-directory](https://mrphilipp7.github.io/active-directory).
 
 - Log in with `jdoe`, `jdoe@corp.com`, `CORP\jdoe` or a distinguished name, and learn **why** a login failed (locked out, password expired...)
 - Find users, groups, or anything else with an LDAP filter
@@ -260,9 +263,11 @@ try {
 }
 ```
 
-## For coding agents
+## Documentation
 
-[llms.txt](./llms.txt) summarizes the API and its rules for AI coding assistants, and [MIGRATING.md](./MIGRATING.md) maps every `activedirectory` call to this package. Both ship in the npm package.
+Full documentation: **https://mrphilipp7.github.io/active-directory**
+
+For AI coding assistants: [llms.txt](https://mrphilipp7.github.io/active-directory/llms.txt) summarizes the API and its rules, and [llms-full.txt](https://mrphilipp7.github.io/active-directory/llms-full.txt) has every page in one file. [MIGRATING.md](./MIGRATING.md), which maps every `activedirectory` call to this package, ships in the npm package.
 
 ## License
 
