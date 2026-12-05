@@ -23,7 +23,7 @@ Bun is the package manager and test runner. `bun.lock` is the only lockfile.
 | `bun run docs:build`  | Regenerate `llms-full.txt` and build the docs site                   |
 | `bun run docs:deploy` | Build the docs site and publish it to GitHub Pages (maintainer only) |
 
-Before finishing a change, run `bun run lint:fix`, then `bun run typecheck`, `bun run lint` and `bun test`. All must pass; the pre-push hook runs them too, so a failing push means one of them failed.
+Before finishing a change, run `bun run lint:fix`, then `bun run typecheck`, `bun run lint` and `bun test`. All must pass; CI runs them on every pull request, and also fails if `documentation/public/llms-full.txt` is out of date.
 
 ## Layout
 
@@ -46,8 +46,8 @@ documentation/              VitePress docs site (mrphilipp7.github.io/active-dir
   .vitepress/theme/         shows the logo banner above the home page title, light or dark to match the theme
   migrating.md              includes ../MIGRATING.md; edit that file, not this one
 assets/                     README logos: logo.png (dark) and logo-light.png
-.husky/pre-push             runs lint, typecheck and tests before every push
-.github/                    reserved, empty for now
+.github/workflows/ci.yml    CI: lint, typecheck, tests, build, llms-full.txt check, docs build
+.husky/                     reserved, empty for now
 ```
 
 ## Rules
