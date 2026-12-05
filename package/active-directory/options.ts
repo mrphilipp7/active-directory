@@ -101,3 +101,22 @@ export function requireName(value: unknown, name: string): string {
   }
   return trimmed;
 }
+
+/** Throws `invalid_input` unless `url` is an ldap:// or ldaps:// url. */
+export function validateUrl(url: unknown, name: string): void {
+  if (typeof url !== 'string' || !/^ldaps?:\/\/[^/]+/i.test(url)) {
+    throw invalid(
+      `${name} must be an ldap:// or ldaps:// url, e.g. "ldaps://dc1.corp.example.com".`,
+    );
+  }
+}
+
+/** Throws `invalid_input` unless `timeout` is absent or a positive number. */
+export function validateTimeout(timeout: unknown, name: string): void {
+  if (
+    timeout !== undefined &&
+    (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout <= 0)
+  ) {
+    throw invalid(`${name} must be a positive number of milliseconds.`);
+  }
+}

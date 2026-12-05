@@ -170,6 +170,68 @@ export interface FindOptions extends LookupOptions {
   sizeLimit?: number;
 }
 
+/**
+ * Any directory entry that is neither a user nor a group, such as a computer,
+ * a contact or an organizational unit, or a deleted object. Attributes sit
+ * directly on the object with readable values, like `User` and `Group`.
+ */
+export interface DirectoryEntry {
+  /** The distinguished name. */
+  dn: string;
+  [attribute: string]: AttributeValue | undefined;
+}
+
+/** The outcome of `find`: every match, sorted by kind. */
+export interface FindResult {
+  users: User[];
+  groups: Group[];
+  /** Matches that are neither users nor groups, e.g. computers and contacts. */
+  other: DirectoryEntry[];
+}
+
+/**
+ * The server's root entry (root DSE): what the server is and what it
+ * supports. Readable without logging in.
+ */
+export interface RootDSE {
+  /** The domain's DN, e.g. `DC=corp,DC=example,DC=com`: a good `baseDN`. */
+  defaultNamingContext?: string;
+  rootDomainNamingContext?: string;
+  configurationNamingContext?: string;
+  schemaNamingContext?: string;
+  namingContexts?: string[];
+  /** The server's host name, e.g. `dc1.corp.example.com`. */
+  dnsHostName?: string;
+  serverName?: string;
+  dsServiceName?: string;
+  ldapServiceName?: string;
+  /** The server's clock. */
+  currentTime?: Date;
+  domainFunctionality?: number;
+  forestFunctionality?: number;
+  domainControllerFunctionality?: number;
+  supportedLDAPVersion?: string[];
+  supportedControl?: string[];
+  supportedCapabilities?: string[];
+  supportedExtension?: string[];
+  supportedSASLMechanisms?: string[];
+  supportedLDAPPolicies?: string[];
+  isSynchronized?: boolean;
+  isGlobalCatalogReady?: boolean;
+  highestCommittedUSN?: string;
+  [attribute: string]: AttributeValue | undefined;
+}
+
+/** Options for the standalone `getRootDSE`. */
+export interface RootDSEOptions {
+  /** Attributes to return. Default: all. */
+  attributes?: string[];
+  /** Milliseconds allowed for connecting and for the request. Default: 10000. */
+  timeout?: number;
+  /** Options for the TLS connection, as in `ActiveDirectoryConfig`. */
+  tlsOptions?: ConnectionOptions;
+}
+
 /** Options for `findUser`. */
 export interface UserLookupOptions extends LookupOptions {
   /**
@@ -333,6 +395,48 @@ export interface ActiveDirectory {
    * const emails = members.map((user) => user.mail);
    */
   getUsersForGroup(groupName: string, options?: FindOptions): Promise<User[]>;
+
+  /**
+   * Finds every entry matching an LDAP filter, sorted into users, groups and
+   * everything else (computers, contacts, OUs...).
+   *
+   * Users and groups come back with their configured attributes, or
+   * `options.attributes` for all of them. `includeMembership` applies to users.
+   * The filter is used as written: escape user input in it with `escapeFilter`.
+   *
+   * @example
+   * const { users, groups, other } = await ad.find('cn=*Smith*');
+   */
+  find(filter: string, options?: UserFindOptions): Promise<FindResult>;
+
+  /**
+   * Finds deleted objects still in AD's Deleted Objects container, optionally
+   * narrowed by an LDAP filter, such as `sAMAccountName=jdoe`. Returns every
+   * attribute AD keeps on them unless `options.attributes` is set.
+   *
+   * Searches `CN=Deleted Objects,<config baseDN>`. If the config's `baseDN` is
+   * an OU rather than the domain, pass the container in `options.baseDN`.
+   * The service account needs permission to list deleted objects (by default
+   * only administrators have it); otherwise the result is empty.
+   *
+   * @example
+   * const deleted = await ad.findDeletedObjects('sAMAccountName=jdoe');
+   * console.log(deleted[0]?.lastKnownParent);
+   */
+  findDeletedObjects(
+    filter?: string,
+    options?: FindOptions,
+  ): Promise<DirectoryEntry[]>;
+
+  /**
+   * Reads the server's root entry (root DSE), without logging in: what the
+   * server is and what it supports. To read it before having a config, use
+   * the standalone `getRootDSE(url)`.
+   *
+   * @example
+   * const { defaultNamingContext } = await ad.getRootDSE();
+   */
+  getRootDSE(options?: Pick<LookupOptions, 'attributes'>): Promise<RootDSE>;
 
   /**
    * Connects and logs in with the service account, then disconnects.

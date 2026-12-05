@@ -24,6 +24,8 @@ export interface Context {
    * always closes the connection afterwards.
    */
   run<T>(use: (connection: Connection) => Promise<T>): Promise<T>;
+  /** Like `run`, without logging in. For reading the root DSE. */
+  runAnonymous<T>(use: (connection: Connection) => Promise<T>): Promise<T>;
 }
 
 /** Builds the context. Expects a config that has already been validated. */
@@ -69,6 +71,9 @@ export function createContext(
         await bindServiceAccount(connection);
         return use(connection);
       });
+    },
+    runAnonymous(use) {
+      return withConnection(open, connectionConfig, use);
     },
   };
 }
