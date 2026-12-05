@@ -8,6 +8,7 @@ import {
 import {
   type Connection,
   LoginRejectedError,
+  limitEntries,
   openConnection,
   serverText,
   toActiveDirectoryError,
@@ -109,6 +110,19 @@ describe('toActiveDirectoryError', () => {
     expect(error.message).toContain('ldaps://');
   });
 
+  test("drops the ' Code: 0x..' suffix ldapts adds to the server's text", () => {
+    // Samba's text for a password login over plain ldap://.
+    const ldaptsError = new ConfidentialityRequiredError(
+      'BindSimple: Transport encryption required.',
+    );
+    expect(ldaptsError.message).toContain('Code: 0x');
+    const error = toActiveDirectoryError(ldaptsError, URL);
+    expect(error.message).toContain(
+      'BindSimple: Transport encryption required.',
+    );
+    expect(error.message).not.toContain('Code: 0x');
+  });
+
   test('keeps the original error as the cause', () => {
     const original = nodeError('ECONNREFUSED');
     expect(toActiveDirectoryError(original, URL).cause).toBe(original);
@@ -206,5 +220,17 @@ describe('LoginRejectedError', () => {
     const error = new LoginRejectedError(serverText(cause.message), { cause });
     expect(error.serverMessage).toBe('data 775, v4563');
     expect(error.cause).toBe(cause);
+  });
+});
+
+describe('limitEntries', () => {
+  test('cuts the list to sizeLimit, even if the server sent more', () => {
+    expect(limitEntries([1, 2, 3, 4, 5, 6], 5)).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  test('returns the list unchanged within the limit or without one', () => {
+    const entries = [1, 2, 3];
+    expect(limitEntries(entries, 5)).toBe(entries);
+    expect(limitEntries(entries, undefined)).toBe(entries);
   });
 });

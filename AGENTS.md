@@ -14,6 +14,7 @@ Bun is the package manager and test runner. `bun.lock` is the only lockfile.
 | --------------------- | -------------------------------------------------------------------- |
 | `bun install`         | Install dependencies                                                 |
 | `bun test`            | Run the tests                                                        |
+| `bun run test:live`   | Run every method against a real AD server (settings in `.env`; see `tests/live-ad.ts`) |
 | `bun run typecheck`   | Type-check the package and the tests                                 |
 | `bun run lint`        | Biome: lint, format and import order                                 |
 | `bun run lint:fix`    | Apply Biome's fixes                                                  |
@@ -38,7 +39,8 @@ package/active-directory/   source
   entries.ts values.ts      attribute value conversion (dates, GUID/SID, flags)
   ranges.ts                 range retrieval for attributes past 1,500 values
   filters.ts usernames.ts options.ts ad-errors.ts errors.ts   helpers
-tests/                      bun tests, one file per module; fake-connection.ts fakes the server
+tests/                      bun tests, one file per module; fake-connection.ts fakes the server;
+                            live-ad.ts is the manual check against a real server (not run by bun test)
 documentation/              VitePress docs site (mrphilipp7.github.io/active-directory)
   .vitepress/pages.ts       the page list: sidebar order and llms-full.txt order
   .vitepress/llms-full.ts   builds public/llms-full.txt from the pages
