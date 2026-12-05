@@ -1,5 +1,7 @@
+import type { Connection } from './connection.js';
 import type { Context } from './context.js';
 import { convertEntry } from './entries.js';
+import { ActiveDirectoryError } from './errors.js';
 import { groupsContaining, toGroup } from './groups.js';
 import {
   normalizeFilter,
@@ -130,7 +132,32 @@ export async function find(
   });
 }
 
-/** Finds deleted objects in AD's Deleted Objects container. */
+/**
+ * The domain's Deleted Objects container, from the root DSE's
+ * `defaultNamingContext`, as the original package did. The config's `baseDN`
+ * can't be used: it may be an OU, and the container is only at the domain root.
+ */
+async function deletedObjectsContainer(
+  connection: Connection,
+): Promise<string> {
+  const [rootDSE] = await connection.search('', {
+    filter: '(objectClass=*)',
+    scope: 'base',
+    attributes: ['defaultNamingContext'],
+  });
+  const domain = Object.entries(rootDSE?.attributes ?? {}).find(
+    ([name]) => name.toLowerCase() === 'defaultnamingcontext',
+  )?.[1][0];
+  if (!domain) {
+    throw new ActiveDirectoryError(
+      'operation_failed',
+      'The server did not report its domain (defaultNamingContext), so the Deleted Objects container could not be found. Pass it in options.baseDN, e.g. "CN=Deleted Objects,DC=corp,DC=com".',
+    );
+  }
+  return `CN=Deleted Objects,${domain}`;
+}
+
+/** Finds deleted objects in the domain's Deleted Objects container. */
 export async function findDeletedObjects(
   context: Context,
   filter?: string,
@@ -142,11 +169,13 @@ export async function findDeletedObjects(
       : normalizeFilter(requireString(filter, 'filter'));
   validateFindOptions(options);
 
-  const entries = await context.run((connection) =>
+  const entries = await context.run(async (connection) =>
     connection.search(
-      options.baseDN ?? `CN=Deleted Objects,${context.baseDN}`,
+      options.baseDN ?? (await deletedObjectsContainer(connection)),
       {
         filter: match ? `(&(isDeleted=TRUE)${match})` : '(isDeleted=TRUE)',
+        // Deleted objects sit directly in the container, as in the original.
+        scope: 'one',
         ...(options.attributes ? { attributes: options.attributes } : {}),
         binaryAttributes: BINARY_ATTRIBUTES,
         showDeleted: true,

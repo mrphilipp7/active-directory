@@ -317,7 +317,7 @@ try {
 - **Filters always keep the type restriction.** The old `findUsers({ filter })` and `findGroups({ filter })` replaced the built-in user or group filter with yours. The new methods always combine your filter with it, so `findUsers` returns only users. Use `find` for unrestricted searches.
 - **Nested membership is resolved by the server.** The membership methods give the same answers as before, in one query instead of one per level.
 - **`isUserMemberOf` returns `false`** for an unknown user or group (unchanged), and throws `operation_failed` if the group name matches several groups.
-- **`findDeletedObjects` location.** The old method looked up the domain's `defaultNamingContext` and searched one level below `CN=Deleted Objects,<that>`. The new one searches `CN=Deleted Objects,<config baseDN>`. If your `baseDN` is an OU, pass the container: `ad.findDeletedObjects(filter, { baseDN: 'CN=Deleted Objects,DC=corp,DC=com' })` (`(await ad.getRootDSE()).defaultNamingContext` gives the domain part). It returns every attribute AD keeps on deleted objects unless `attributes` is set.
+- **`findDeletedObjects` attributes.** Like the old method, it searches the domain's `CN=Deleted Objects` container (found from the server's `defaultNamingContext`), or `options.baseDN` if given. The old method returned a fixed list of attributes by default; the new one returns every attribute AD keeps on deleted objects unless `attributes` is set.
 - **Each call uses its own connection.** There is no connection pool and nothing to close.
 
 ## TypeScript
