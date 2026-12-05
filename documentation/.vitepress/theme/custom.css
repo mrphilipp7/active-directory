@@ -12,6 +12,17 @@
   border-radius: 16px;
 }
 
+/* Release-candidate notice (see Layout.vue). */
+.rc-notice {
+  margin-bottom: 24px;
+}
+
+.rc-note {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+
 /* One logo per color theme. VitePress puts .dark on <html> in dark mode. */
 .hero-banner .dark-only,
 .dark .hero-banner .light-only {

@@ -9,22 +9,24 @@ It replaces the [`activedirectory`](https://www.npmjs.com/package/activedirector
 ::: code-group
 
 ```sh [npm]
-npm install @mrphilipp7/active-directory
+npm install @mrphilipp7/active-directory@next
 ```
 
 ```sh [bun]
-bun add @mrphilipp7/active-directory
+bun add @mrphilipp7/active-directory@next
 ```
 
 ```sh [pnpm]
-pnpm add @mrphilipp7/active-directory
+pnpm add @mrphilipp7/active-directory@next
 ```
 
 ```sh [yarn]
-yarn add @mrphilipp7/active-directory
+yarn add @mrphilipp7/active-directory@next
 ```
 
 :::
+
+`@next` installs the 1.0 release candidate. Until 1.0.0 is out, a plain install gets `0.0.2-beta`, an older version with a different API.
 
 Requires Node.js 22 or later. Works with `import` and `require`.
 

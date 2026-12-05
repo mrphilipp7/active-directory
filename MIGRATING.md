@@ -7,7 +7,7 @@ This guide maps every part of the [`activedirectory`](https://www.npmjs.com/pack
 1. Install the new package and remove the old one:
    ```sh
    npm uninstall activedirectory
-   npm install @mrphilipp7/active-directory
+   npm install @mrphilipp7/active-directory@next   # the 1.0 release candidate; drop @next once 1.0.0 is out
    ```
 2. Replace the constructor with `createActiveDirectory` ([Setup](#setup)).
 3. Convert each callback call to `await` ([Methods](#methods)). Remove `util.promisify` and hand-written `new Promise` wrappers around the old methods.
