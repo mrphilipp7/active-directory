@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev-main]
+  pull_request:
+    branches: [main, dev-main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # The version in package.json's packageManager field.
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test
+
+      - name: Build
+        run: bun run build
+
+      - name: Check llms-full.txt is up to date
+        run: |
+          bun run docs:llms
+          git diff --exit-code documentation/public/llms-full.txt || {
+            echo "::error::documentation/public/llms-full.txt is out of date. Run 'bun run docs:llms' and commit the result."
+            exit 1
+          }
+
+      - name: Build docs site
+        run: bun run docs:build
