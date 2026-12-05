@@ -21,8 +21,10 @@ It is a modern successor to the [`activedirectory`](https://www.npmjs.com/packag
 ## Install
 
 ```sh
-npm install @mrphilipp7/active-directory
+npm install @mrphilipp7/active-directory@next
 ```
+
+> **Release candidate:** 1.0 is published as `1.0.0-rc` under the `next` tag. Until 1.0.0 is out, a plain `npm install @mrphilipp7/active-directory` gets `0.0.2-beta`, an older version with a different API.
 
 Requires Node.js 22 or later. Works with `import` and `require`.
 
