@@ -68,6 +68,6 @@ assets/                     README logos: logo.png (dark) and logo-light.png
 
 ## Git
 
-- Branch from `dev-main` and open pull requests into `dev-main`. `main` is only updated for releases.
+- Branch from `main` and open pull requests into `main`.
 - Keep each change to the task at hand; don't fix unrelated things in the same branch.
 - Publishing to npm is done by the maintainer.
