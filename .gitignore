@@ -26,6 +26,7 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .eslintcache
 .cache
 *.tsbuildinfo
+**/.vitepress/cache
 
 # IntelliJ based IDEs
 .idea
@@ -33,6 +34,5 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 # Finder (MacOS) folder config
 .DS_Store
 
-# Docker volumes (optional if you're persisting data)
-docker/ldap-data/
-docker/ldap-config/
+# personal Claude Code permission overrides, not shared with other contributors
+.claude/settings.local.json

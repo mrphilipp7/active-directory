@@ -1,63 +1,76 @@
 {
   "name": "@mrphilipp7/active-directory",
-  "version": "0.0.2-beta",
-  "publishConfig": {
-    "access": "public"
-  },
-  "author": {
-    "name": "Zach Philipp",
-    "url": "https://www.npmjs.com/~mrphilipp7"
+  "version": "1.0.0",
+  "description": "A lightweight, TypeScript-first Active Directory client for authenticating users over LDAP.",
+  "keywords": [
+    "active-directory",
+    "ldap",
+    "ldap-client",
+    "authentication",
+    "windows-authentication",
+    "directory-service",
+    "typescript"
+  ],
+  "homepage": "https://github.com/mrphilipp7/active-directory#readme",
+  "bugs": {
+    "url": "https://github.com/mrphilipp7/active-directory/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/mrphilipp7/active-directory.git"
   },
-  "main": "dist/index.js",
-  "devDependencies": {
-    "@eslint/js": "^9.30.1",
-    "@types/bun": "latest",
-    "eslint": "^9.30.0",
-    "eslint-plugin-import": "^2.32.0",
-    "globals": "^16.3.0",
-    "typescript-eslint": "^8.35.1",
-    "vitest": "^3.2.4"
+  "license": "MIT",
+  "author": {
+    "name": "Zach Philipp",
+    "url": "https://github.com/mrphilipp7"
   },
-  "peerDependencies": {
-    "typescript": "^5"
+  "sideEffects": false,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
   },
-  "description": "A lightweight, TypeScript-ready Active Directory client for seamless authentication. (AuthN) and authorization (AuthZ) against Microsoft Active Directory using LDAP. Designed for scalability with built-in range retrieval support to efficiently handle large AD environments.",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "files": [
     "dist",
-    "README.md"
+    "MIGRATING.md"
   ],
-  "homepage": "https://github.com/mrphilipp7/active-directory.git#readme",
-  "keywords": [
-    "ldap",
-    "active directory",
-    "windows",
-    "ad client",
-    "authentication",
-    "directory service",
-    "ldap client",
-    "windows authentication",
-    "user authentication",
-    "typescript"
-  ],
-  "license": "MIT",
-  "private": false,
   "scripts": {
-    "dev": "bun run src/index.ts",
-    "build": "bun build src/index.ts --outdir dist --target=node",
-    "build:types": "tsc -p tsconfig.build.json",
-    "prepare": "npm run build && npm run build:types",
-    "lint": "eslint . --ext .ts --ignore-pattern '**/*.d.ts' --ignore-pattern 'dist/**'",
-    "lint:fix": "eslint . --ext .ts --fix",
-    "test": "vitest"
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc && tsc -p tests",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "test": "bun test",
+    "test:live": "bun tests/live-ad.ts",
+    "prepublishOnly": "bun run typecheck && bun run build",
+    "docs:llms": "bun documentation/.vitepress/llms-full.ts",
+    "docs:dev": "vitepress dev documentation",
+    "docs:build": "bun run docs:llms && vitepress build documentation",
+    "docs:preview": "vitepress preview documentation",
+    "docs:deploy": "bun run docs:build && gh-pages -d documentation/.vitepress/dist --no-history",
+    "prepare": "husky"
   },
-  "type": "module",
-  "types": "dist/index.d.ts",
   "dependencies": {
-    "ldapts": "^8.0.4",
-    "zod": "^3.25.67"
+    "ldapts": "^9.3.6"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/bun": "^1.4.5",
+    "@types/node": "^22.0.0",
+    "gh-pages": "^6.3.0",
+    "husky": "^9.1.7",
+    "typescript": "^7.0.2",
+    "vitepress": "^2.0.0-alpha.21"
+  },
+  "packageManager": "bun@1.4.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

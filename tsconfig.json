@@ -1,15 +1,24 @@
 {
+  "$schema": "https://www.schemastore.org/tsconfig",
   "compilerOptions": {
-    "target": "ES2019", // Good balance of modern JS and compatibility
-    "module": "ESNext", // Most Node.js projects use CommonJS; change if you want ESM
-    "declaration": true, // Generate .d.ts files
-    "outDir": "dist", // Output folder for compiled JS + types
-    "rootDir": ".", // Root folder of your source files
-    "strict": true, // Enable all strict type checks
-    "moduleResolution": "Node", // Node module resolution
-    "esModuleInterop": true, // For clean import/export interop
-    "skipLibCheck": true, // Skip type checking of dependencies to speed build
-    "forceConsistentCasingInFileNames": true
+    "target": "es2022",
+    "lib": ["es2024"],
+    "module": "nodenext",
+    "moduleDetection": "force",
+    "types": ["node"],
+
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "noUncheckedSideEffectImports": true,
+    "skipLibCheck": true,
+
+    "noEmit": true
   },
-  "include": ["src", "src/types", "tests"]
+  "include": ["package"]
 }

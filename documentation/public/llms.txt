@@ -1,0 +1,55 @@
+# @mrphilipp7/active-directory
+
+> TypeScript-first Active Directory client for Node.js 22+: authenticate users, find users and groups, and check nested group membership over LDAP. Promise-based successor to the `activedirectory` npm package. ESM with types; `require` also works.
+
+Install: `npm install @mrphilipp7/active-directory`.
+
+Rules for writing code with this package:
+
+- Create the client with `createActiveDirectory({ url, baseDN, username, password })`. There is no class and no `new`. `username`/`password` are a service account used for lookups. Nothing connects until a method is called; each call opens and closes its own connection, so there is nothing to close or pool.
+- Every method returns a promise. There are no callbacks and no events.
+- `authenticate(username, password)` does not throw for a refused login. It resolves to `{ ok: true, user }` or `{ ok: false, reason, message }`. `reason` is one of `invalid_credentials`, `account_locked`, `account_disabled`, `account_expired`, `password_expired`, `password_must_change`, `invalid_logon_hours`, `invalid_workstation`. Always check `result.ok`.
+- Usernames may be `jdoe`, `jdoe@corp.com`, `CORP\jdoe` or a distinguished name. Group names are the `cn` or a distinguished name. Names are escaped by the package.
+- Filters passed to `findUsers`, `findGroups`, `find` and `findDeletedObjects` are used as written. Escape user input inside them with `escapeFilter(value)`, e.g. `` ad.findUsers(`(mail=${escapeFilter(input)})`) ``. Outer parentheses are optional.
+- Options are the last argument: `{ baseDN?, attributes?, sizeLimit?, includeMembership? }`.
+- `findUser`/`findGroup` resolve to `undefined` when not found and throw when the name matches several entries. List methods resolve to arrays (empty when nothing matched). `userExists`/`groupExists`/`isUserMemberOf` resolve to booleans.
+- Membership methods (`isUserMemberOf`, `getGroupMembershipForUser`, `getGroupMembershipForGroup`, `getUsersForGroup`, `includeMembership`) include nested groups.
+- Results are flat objects with attributes under their AD names (`user.mail`, `user.memberOf`) and always a `dn`. Values are converted: `whenCreated`, `pwdLastSet`, `lockoutTime`, `accountExpires` are `Date` (absent when never set); `userAccountControl` is a number; `objectGUID`/`objectSid` are strings; `memberOf`/`member`/`objectClass` are always `string[]`. Users also have booleans `disabled`, `locked`, `passwordExpired`, `passwordNeverExpires`, `passwordNotRequired`, `smartcardRequired`. Do not parse these values again.
+- Errors are `ActiveDirectoryError` with `code`: `invalid_input` (bad config or arguments, thrown before connecting), `unreachable`, `timeout`, `tls_failed`, `service_bind_failed`, `operation_failed`.
+- Use `ldaps://` URLs. For an internal certificate authority, pass `tlsOptions: { ca }`.
+
+Example:
+
+```ts
+import { createActiveDirectory, ActiveDirectoryError } from '@mrphilipp7/active-directory';
+
+const ad = createActiveDirectory({
+  url: 'ldaps://dc1.corp.example.com',
+  baseDN: 'DC=corp,DC=example,DC=com',
+  username: 'svc-app@corp.example.com',
+  password: process.env.AD_PASSWORD ?? '',
+});
+
+const result = await ad.authenticate('jdoe', password);
+if (!result.ok) throw new Error(result.message);
+const isAdmin = await ad.isUserMemberOf('jdoe', 'Admins');
+```
+
+Full method list on the client: `authenticate`, `testConnection`, `findUser`, `findUsers`, `userExists`, `findGroup`, `findGroups`, `groupExists`, `isUserMemberOf`, `getGroupMembershipForUser`, `getGroupMembershipForGroup`, `getUsersForGroup`, `find`, `findDeletedObjects`, `getRootDSE`. Standalone exports: `createActiveDirectory`, `getRootDSE(url)`, `escapeFilter`, `escapeDN`, `formatDomainUser`, `ActiveDirectoryError`.
+
+## Docs
+
+- [Getting Started](https://mrphilipp7.github.io/active-directory/get-started): install, configuration, TLS, username forms, how connections work
+- [Authentication](https://mrphilipp7.github.io/active-directory/authentication): `authenticate` results and every failure reason
+- [Users](https://mrphilipp7.github.io/active-directory/users): `findUser`, `findUsers`, `userExists` and the `User` type
+- [Groups](https://mrphilipp7.github.io/active-directory/groups): `findGroup`, `findGroups`, `groupExists`, complete `member` lists and the `Group` type
+- [Membership](https://mrphilipp7.github.io/active-directory/membership): nested membership methods, `includeMembership`, and how `baseDN` applies
+- [Search and Server Info](https://mrphilipp7.github.io/active-directory/search): `find`, `findDeletedObjects`, `getRootDSE`
+- [Options and Filters](https://mrphilipp7.github.io/active-directory/options): every option, LDAP filter syntax, `escapeFilter`, `escapeDN`, `formatDomainUser`
+- [Results and Values](https://mrphilipp7.github.io/active-directory/results): how each attribute is converted, account flags, default attributes
+- [Errors](https://mrphilipp7.github.io/active-directory/errors): every `ActiveDirectoryError` code and its fix
+- [llms-full.txt](https://mrphilipp7.github.io/active-directory/llms-full.txt): every page above in one file
+
+## Migrating from `activedirectory`
+
+- [Migrating](https://mrphilipp7.github.io/active-directory/migrating): old to new mapping for the constructor, config, every method, options, values, events and errors. Also at `node_modules/@mrphilipp7/active-directory/MIGRATING.md` once installed. When converting a codebase, follow its checklist.

@@ -1,19 +1,13 @@
-// tsconfig.build.json
 {
+  "$schema": "https://www.schemastore.org/tsconfig",
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "rootDir": "package/active-directory",
+    "outDir": "dist",
     "declaration": true,
     "declarationMap": true,
-    "outDir": "dist",
-    "rootDir": "src", // only compile code from src
-    "noEmit": false // ensure output happens
+    "sourceMap": true,
+    "noEmit": false
   },
-  "include": ["src"],
-  "exclude": [
-    "node_modules",
-    "tests",
-    "**/*.test.ts",
-    "**/*.spec.ts",
-    "**/*.spec.tsx"
-  ]
+  "include": ["package/active-directory"]
 }
