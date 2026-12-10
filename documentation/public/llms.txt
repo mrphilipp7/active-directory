@@ -2,7 +2,7 @@
 
 > TypeScript-first Active Directory client for Node.js 22+: authenticate users, find users and groups, and check nested group membership over LDAP. Promise-based successor to the `activedirectory` npm package. ESM with types; `require` also works.
 
-Install: `npm install @mrphilipp7/active-directory@next`. 1.0 is in release candidate under the `next` tag; a plain install still gets `0.0.2-beta`, an older class-based API that these docs do not describe.
+Install: `npm install @mrphilipp7/active-directory`.
 
 Rules for writing code with this package:
 
