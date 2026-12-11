@@ -7,6 +7,10 @@
 
 # @mrphilipp7/active-directory
 
+[![npm](https://img.shields.io/npm/v/@mrphilipp7/active-directory)](https://www.npmjs.com/package/@mrphilipp7/active-directory)
+[![license](https://img.shields.io/npm/l/@mrphilipp7/active-directory)](./LICENSE)
+[![CI](https://github.com/mrphilipp7/active-directory/actions/workflows/ci.yml/badge.svg)](https://github.com/mrphilipp7/active-directory/actions/workflows/ci.yml)
+
 A TypeScript-first Active Directory client for Node.js: log users in, look up users and groups, and check group membership over LDAP.
 
 It is a modern successor to the [`activedirectory`](https://www.npmjs.com/package/activedirectory) package, with the same features, promises instead of callbacks, readable values (dates as `Date`, account flags as booleans), and nested group membership resolved by the server. Coming from `activedirectory`? See [MIGRATING.md](./MIGRATING.md). Full documentation is at [mrphilipp7.github.io/active-directory](https://mrphilipp7.github.io/active-directory).
