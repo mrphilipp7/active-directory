@@ -1,0 +1,1 @@
+import{at as e,it as t,n,vt as r}from"./chunks/framework.bNK8h0lc.js";var i=JSON.parse(`{"title":"Search and Server Info","description":"","frontmatter":{},"headers":[],"relativePath":"search.md","filePath":"search.md"}`),a={name:`search.md`};function o(n,i,a,o,s,c){return r(),t(`div`,null,[...i[0]||=[e("",17)]])}var s=n(a,[[`render`,o]]);export{i as __pageData,s as default};
