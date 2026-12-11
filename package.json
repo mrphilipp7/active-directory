@@ -1,6 +1,6 @@
 {
   "name": "@mrphilipp7/active-directory",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A lightweight, TypeScript-first Active Directory client for authenticating users over LDAP.",
   "keywords": [
     "active-directory",
