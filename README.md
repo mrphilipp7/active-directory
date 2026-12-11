@@ -26,7 +26,7 @@ npm install @mrphilipp7/active-directory
 
 Requires Node.js 22 or later. Works with `import` and `require`.
 
-What's in this version: [release notes for v1.0.0](https://github.com/mrphilipp7/active-directory/releases/tag/v1.0.0). Earlier versions are on the [releases page](https://github.com/mrphilipp7/active-directory/releases).
+What's new: [release notes for the latest version](https://github.com/mrphilipp7/active-directory/releases/latest). Earlier versions are on the [releases page](https://github.com/mrphilipp7/active-directory/releases).
 
 ## Quick start
 
